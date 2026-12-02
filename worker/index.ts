@@ -1,3 +1,4 @@
+import http from "node:http";
 import { Worker } from "bullmq";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
@@ -6,6 +7,21 @@ import { SYNC_QUEUE_NAME, type SyncJobData } from "./queue";
 import { processSyncJob } from "./syncProcessor";
 
 const WORKER_CONCURRENCY = 2;
+const HEALTH_PORT = Number(process.env.PORT) || 3001;
+
+const healthServer = http.createServer((req, res) => {
+  if (req.method === "GET" && req.url === "/health") {
+    res.writeHead(200, { "Content-Type": "text/plain" });
+    res.end("ok");
+    return;
+  }
+  res.writeHead(404, { "Content-Type": "text/plain" });
+  res.end("Not found");
+});
+
+healthServer.listen(HEALTH_PORT, () => {
+  logger.info("worker.health_server_listening", { port: HEALTH_PORT });
+});
 
 const worker = new Worker<SyncJobData>(
   SYNC_QUEUE_NAME,
@@ -39,6 +55,9 @@ worker.on("failed", (job, err) => {
 
 async function shutdown(signal: string): Promise<void> {
   logger.info("worker.shutdown", { signal });
+  await new Promise<void>((resolve) => {
+    healthServer.close(() => resolve());
+  });
   await worker.close();
   await redis.quit();
   process.exit(0);
