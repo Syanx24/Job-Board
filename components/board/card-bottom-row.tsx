@@ -1,0 +1,41 @@
+"use client";
+
+import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
+import { CardIconGroup } from "./card-icon-group";
+
+interface CardBottomRowProps {
+  updatedText: string;
+  gmailHref: string;
+  onRequestDelete?: () => void;
+  dragAttributes?: DraggableAttributes;
+  dragListeners?: DraggableSyntheticListeners;
+  isOverlay?: boolean;
+}
+
+export function CardBottomRow({
+  updatedText,
+  gmailHref,
+  onRequestDelete,
+  dragAttributes,
+  dragListeners,
+  isOverlay = false,
+}: CardBottomRowProps) {
+  return (
+    <div className="flex min-w-0 items-center justify-between gap-1.5 pt-0.5">
+      <span
+        suppressHydrationWarning
+        className="whitespace-nowrap text-[11px] text-[#9CA3AF]"
+      >
+        Updated {updatedText}
+      </span>
+
+      <CardIconGroup
+        gmailHref={gmailHref}
+        onRequestDelete={onRequestDelete}
+        dragAttributes={dragAttributes}
+        dragListeners={dragListeners}
+        isOverlay={isOverlay}
+      />
+    </div>
+  );
+}

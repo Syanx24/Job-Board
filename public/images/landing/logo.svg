@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 132" fill="none">
+  <!-- Chevron 1: Soft Light Blue -->
+  <path
+    d="M 23 26 L 57 66 L 23 106"
+    stroke="#9DB8FF"
+    stroke-width="22"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Chevron 2: Vibrant Blue -->
+  <path
+    d="M 55 26 L 89 66 L 55 106"
+    stroke="#4F7BFF"
+    stroke-width="22"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Chevron 3: Deep Royal Blue -->
+  <path
+    d="M 87 26 L 121 66 L 87 106"
+    stroke="#1A2BFF"
+    stroke-width="22"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>
+

@@ -1,0 +1,203 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+html {
+  scroll-padding-top: 4rem;
+  scrollbar-gutter: stable;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+@keyframes heroReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tagFloatSlow {
+
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+@keyframes tagFloatSlowAlt {
+
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(0, 4px, 0);
+  }
+}
+
+@keyframes heroCenterPulse {
+  0% {
+    transform: scale(1);
+  }
+
+  45% {
+    transform: scale(1.07);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes heroPillPop {
+  0% {
+    transform: scale(0.95);
+  }
+
+  50% {
+    transform: scale(1.08);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes heroChevronBounce {
+
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(0, 5px, 0);
+  }
+}
+
+.animate-hero-1 {
+  animation: heroReveal 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0ms both;
+}
+
+.animate-hero-2 {
+  animation: heroReveal 0.48s cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.animate-hero-3 {
+  animation: heroReveal 0.48s cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+}
+
+.animate-hero-cta {
+  animation: heroReveal 0.48s cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+
+.animate-tag-float {
+  animation: tagFloatSlow 6.8s ease-in-out infinite;
+}
+
+.animate-tag-float-alt {
+  animation: tagFloatSlowAlt 7.6s ease-in-out infinite;
+}
+
+.animate-hero-pulse {
+  animation: heroCenterPulse 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-pill-pop {
+  animation: heroPillPop 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-hero-chevron {
+  animation: heroChevronBounce 2.4s ease-in-out infinite;
+}
+
+.animate-nav-in {
+  animation: navFadeIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes navFadeIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ctaButtonShine {
+
+  0%,
+  72% {
+    opacity: 0;
+    transform: translate3d(-140%, 0, 0) skewX(-20deg);
+  }
+
+  80% {
+    opacity: 0.28;
+  }
+
+  92% {
+    opacity: 0.28;
+    transform: translate3d(260%, 0, 0) skewX(-20deg);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(260%, 0, 0) skewX(-20deg);
+  }
+}
+
+.animate-cta-shine {
+  animation: ctaButtonShine 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .animate-nav-in,
+  .animate-hero-1,
+  .animate-hero-2,
+  .animate-hero-3,
+  .animate-hero-cta,
+  .animate-tag-float,
+  .animate-tag-float-alt,
+  .animate-hero-pulse,
+  .animate-pill-pop,
+  .animate-hero-chevron,
+  .animate-cta-shine {
+    animation: none !important;
+  }
+}

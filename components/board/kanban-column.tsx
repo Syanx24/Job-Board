@@ -1,0 +1,89 @@
+"use client";
+
+import { useDroppable } from "@dnd-kit/core";
+import { HelpCircle } from "lucide-react";
+import type { ApplicationWithConfidence } from "@/lib/db/queries";
+import type { DatedStage } from "@/lib/stageEventDate";
+import { STATUS_LABELS, type ApplicationStatus } from "@/lib/status";
+import { cn } from "@/lib/utils";
+import { BOARD_COLUMN_STYLES } from "./board-theme";
+import { KanbanCard } from "./kanban-card";
+
+interface KanbanColumnProps {
+  status: ApplicationStatus;
+  applications: ApplicationWithConfidence[];
+  onManualMove: (applicationId: string, toStatus: ApplicationStatus) => void;
+  onDelete: (applicationId: string) => Promise<void>;
+  onEditStageDate: (applicationId: string, stage: DatedStage) => void;
+}
+
+export function KanbanColumn({
+  status,
+  applications,
+  onManualMove,
+  onDelete,
+  onEditStageDate,
+}: KanbanColumnProps) {
+  const { setNodeRef, isOver } = useDroppable({ id: status });
+  const theme = BOARD_COLUMN_STYLES[status];
+
+  return (
+    <div
+      ref={setNodeRef}
+      aria-label={`${STATUS_LABELS[status]} column`}
+      className={cn(
+        "flex min-h-[440px] flex-col gap-2.5 rounded-2xl p-1.5 transition-all duration-300",
+        isOver && "bg-blue-50/70 ring-2 ring-[#1D4ED8]/25 ring-inset"
+      )}
+    >
+      <div
+        className={cn(
+          "flex items-center gap-2 border-b-2 px-2 pb-2",
+          theme.border
+        )}
+      >
+        <span className={cn("h-2 w-2 shrink-0 rounded-full", theme.dot)} />
+        <span className="whitespace-nowrap text-sm font-bold tracking-[0.025em] text-[#111827]">
+          {STATUS_LABELS[status]}
+        </span>
+        <span
+          className={cn(
+            "flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 font-mono text-[11px] font-bold",
+            theme.countBg
+          )}
+        >
+          {applications.length}
+        </span>
+        {status === "needs_review" && (
+          <div
+            className="group/col-help relative ml-auto flex cursor-help items-center"
+            aria-label="AI wasn't sure. Drag each card to the right stage."
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-amber-600 transition-colors hover:text-amber-700" />
+            <div className="pointer-events-none absolute right-0 top-full z-50 mt-1 hidden whitespace-nowrap rounded-md bg-[#111827] px-2 py-1 text-[11px] font-normal text-white shadow-lg group-hover/col-help:block">
+              AI wasn&apos;t sure. Drag each card to the right stage.
+            </div>
+          </div>
+        )}
+      </div>
+
+      {applications.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-[#E5E7EB] p-4 text-center">
+          <span className="text-xs text-[#9CA3AF]">
+            {isOver ? "Drop card here" : "No applications"}
+          </span>
+        </div>
+      ) : (
+        applications.map((app) => (
+          <KanbanCard
+            key={app.id}
+            application={app}
+            onManualMove={onManualMove}
+            onDelete={onDelete}
+            onEditStageDate={onEditStageDate}
+          />
+        ))
+      )}
+    </div>
+  );
+}

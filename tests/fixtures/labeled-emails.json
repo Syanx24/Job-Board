@@ -1,0 +1,373 @@
+[
+  {
+    "id": "sample-applied-1",
+    "description": "Standard ATS application confirmation",
+    "email": {
+      "messageId": "eval-msg-1",
+      "threadId": "eval-thread-1",
+      "sender": "Stripe Recruiting <no-reply@greenhouse.io>",
+      "subject": "Thank you for applying to Stripe",
+      "date": "2026-11-20T14:00:00Z",
+      "body": "Hi there, thank you for submitting your application for the Backend Engineer role at Stripe. Our recruiting team will review your profile and reach out if there is a fit.",
+      "snippet": "Thank you for submitting your application for the Backend Engineer role at Stripe."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "Stripe",
+      "role": "Backend Engineer",
+      "status": "applied"
+    }
+  },
+  {
+    "id": "sample-interview-2",
+    "description": "Direct recruiter interview invitation",
+    "email": {
+      "messageId": "eval-msg-2",
+      "threadId": "eval-thread-2",
+      "sender": "Sarah Chen <schen@vercel.com>",
+      "subject": "Next steps: Technical Interview with Vercel",
+      "date": "2026-11-22T16:30:00Z",
+      "body": "Hi! We enjoyed reviewing your background for the Senior Full-Stack Engineer position at Vercel. We would love to schedule a 45-minute technical interview next Tuesday at 11:00 AM PT.",
+      "snippet": "We would love to schedule a 45-minute technical interview next Tuesday."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "Vercel",
+      "role": "Senior Full-Stack Engineer",
+      "status": "interview"
+    }
+  },
+  {
+    "id": "sample-rejected-3",
+    "description": "Rejection email",
+    "email": {
+      "messageId": "eval-msg-3",
+      "threadId": "eval-thread-3",
+      "sender": "Datadog Talent <careers@datadoghq.com>",
+      "subject": "Update on your Software Engineer application",
+      "date": "2026-11-24T09:15:00Z",
+      "body": "Thank you for your interest in the Software Engineer role at Datadog. After careful review, we regret to inform you that we will not be moving forward with your candidacy at this time.",
+      "snippet": "We regret to inform you that we will not be moving forward with your candidacy."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "Datadog",
+      "role": "Software Engineer",
+      "status": "rejected"
+    }
+  },
+  {
+    "id": "sample-negative-newsletter-4",
+    "description": "Tech newsletter negative example",
+    "email": {
+      "messageId": "eval-msg-4",
+      "threadId": "eval-thread-4",
+      "sender": "TLDR Tech <dan@tldrnewsletter.com>",
+      "subject": "TLDR: How Netflix scales Redis + OpenAI updates",
+      "date": "2026-11-25T11:00:00Z",
+      "body": "Good morning! In today's edition: Netflix's caching architecture, new TypeScript 5.9 features, and engineering career tips.",
+      "snippet": "In today's edition: Netflix's caching architecture and TypeScript 5.9 features."
+    },
+    "expected": {
+      "is_job_related": false,
+      "company": null,
+      "role": null,
+      "status": null
+    }
+  },
+  {
+    "id": "sample-negative-job-alert-5",
+    "description": "Automated job board alert digest negative example (user has not applied)",
+    "email": {
+      "messageId": "eval-msg-5",
+      "threadId": "eval-thread-5",
+      "sender": "LinkedIn Job Alerts <jobs-noreply@linkedin.com>",
+      "subject": "15 new Software Engineer jobs in San Francisco",
+      "date": "2026-11-26T08:00:00Z",
+      "body": "Your job alert for Software Engineer in San Francisco: 1) Acme Corp - Staff Engineer. 2) Globex - Backend Developer. Click to view and apply on LinkedIn.",
+      "snippet": "Your job alert for Software Engineer: 15 new jobs matching your preferences."
+    },
+    "expected": {
+      "is_job_related": false,
+      "company": null,
+      "role": null,
+      "status": null,
+      "date": { "hasDate": false }
+    }
+  },
+  {
+    "id": "sample-assessment-full-6",
+    "description": "Assessment with explicit date, time, and timezone",
+    "email": {
+      "messageId": "eval-msg-6",
+      "threadId": "eval-thread-6",
+      "sender": "Northstar Talent <recruiting@northstar.example>",
+      "subject": "Coding Assessment Invitation - Northstar",
+      "date": "2026-12-01T10:00:00Z",
+      "body": "Dear Candidate, Your technical assessment for the Backend Engineer role at Northstar is scheduled for December 10, 2026 at 11:00 AM EST.",
+      "snippet": "Your technical assessment at Northstar is scheduled for December 10, 2026."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "Northstar",
+      "role": "Backend Engineer",
+      "status": "assessment",
+      "date": {
+        "hasDate": true,
+        "eventAtIso": "2026-12-10T16:00:00.000Z",
+        "hasTime": true,
+        "kind": "scheduled"
+      }
+    }
+  },
+  {
+    "id": "sample-interview-today-time-7",
+    "description": "Interview saying 'today at 3 PM' with UTC email date",
+    "email": {
+      "messageId": "eval-msg-7",
+      "threadId": "eval-thread-7",
+      "sender": "Maya Patel <maya@orbitlabs.example>",
+      "subject": "Reminder: Interview today",
+      "date": "2026-12-02T09:00:00Z",
+      "body": "Hi! Quick reminder that your product interview with Orbit Labs for the Full-Stack Engineer role is today at 3:00 PM UTC.",
+      "snippet": "Reminder that your product interview with Orbit Labs is today at 3:00 PM UTC."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "Orbit Labs",
+      "role": "Full-Stack Engineer",
+      "status": "interview",
+      "date": {
+        "hasDate": true,
+        "eventAtIso": "2026-12-02T15:00:00.000Z",
+        "hasTime": true,
+        "kind": "scheduled"
+      }
+    }
+  },
+  {
+    "id": "sample-assessment-today-notime-8",
+    "description": "Assessment saying 'today' with no clock time",
+    "email": {
+      "messageId": "eval-msg-8",
+      "threadId": "eval-thread-8",
+      "sender": "Kestrel Recruiting <talent@kestrel.example>",
+      "subject": "Assessment link for Kestrel Health",
+      "date": "2026-12-02T08:00:00Z",
+      "body": "Dear Candidate, please complete your online coding assessment for the Software Engineer role at Kestrel Health today.",
+      "snippet": "Please complete your online coding assessment for Kestrel Health today."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "Kestrel Health",
+      "role": "Software Engineer",
+      "status": "assessment",
+      "date": {
+        "hasDate": true,
+        "eventAtIso": "2026-12-02T00:00:00.000Z",
+        "hasTime": false,
+        "kind": "scheduled"
+      }
+    }
+  },
+  {
+    "id": "sample-interview-today-ist-9",
+    "description": "Interview saying 'today at 4 PM IST'",
+    "email": {
+      "messageId": "eval-msg-9",
+      "threadId": "eval-thread-9",
+      "sender": "Arjun Rao <arjun@riverstone.example>",
+      "subject": "Interview confirmation - Riverstone",
+      "date": "2026-12-02T05:00:00Z",
+      "body": "Hi, your Frontend Developer interview at Riverstone is confirmed for today at 4:00 PM IST.",
+      "snippet": "Your Frontend Developer interview at Riverstone is confirmed for today at 4:00 PM IST."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "Riverstone",
+      "role": "Frontend Developer",
+      "status": "interview",
+      "date": {
+        "hasDate": true,
+        "eventAtIso": "2026-12-02T10:30:00.000Z",
+        "hasTime": true,
+        "kind": "scheduled"
+      }
+    }
+  },
+  {
+    "id": "sample-interview-options-nodate-10",
+    "description": "Interview offering multiple unconfirmed slots -> no date",
+    "email": {
+      "messageId": "eval-msg-10",
+      "threadId": "eval-thread-10",
+      "sender": "Claire Lee <claire@harborai.example>",
+      "subject": "Schedule your interview with Harbor AI",
+      "date": "2026-12-01T14:00:00Z",
+      "body": "We would love to interview you for the ML Engineer position at Harbor AI. Please pick one of these slots: Dec 5 at 3 PM or Dec 6 at 11 AM.",
+      "snippet": "Please pick one of these slots: Dec 5 at 3 PM or Dec 6 at 11 AM."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "Harbor AI",
+      "role": "ML Engineer",
+      "status": "interview",
+      "date": { "hasDate": false }
+    }
+  },
+  {
+    "id": "sample-interview-vague-nodate-11",
+    "description": "Interview with vague 'shortly' wording -> no date",
+    "email": {
+      "messageId": "eval-msg-11",
+      "threadId": "eval-thread-11",
+      "sender": "Pinecrest Talent <jobs@pinecrest.example>",
+      "subject": "Shortlisted for Interview - Pinecrest Systems",
+      "date": "2026-12-01T12:00:00Z",
+      "body": "Congratulations! You have been shortlisted for the Platform Engineer interview at Pinecrest Systems. Our coordinator will get in touch next week with scheduling details.",
+      "snippet": "Our coordinator will get in touch next week with scheduling details."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "Pinecrest Systems",
+      "role": "Platform Engineer",
+      "status": "interview",
+      "date": { "hasDate": false }
+    }
+  },
+  {
+    "id": "sample-assessment-replyby-nodate-12",
+    "description": "Assessment with only a reply-by date to confirm interest -> no date",
+    "email": {
+      "messageId": "eval-msg-12",
+      "threadId": "eval-thread-12",
+      "sender": "CedarWorks HR <hr@cedarworks.example>",
+      "subject": "Next step: Technical Assessment at CedarWorks",
+      "date": "2026-12-01T09:00:00Z",
+      "body": "You have advanced to the technical assessment stage for Data Engineer at CedarWorks. Please reply by Dec 4 if you are still interested so we can schedule your test.",
+      "snippet": "Please reply by Dec 4 if you are still interested so we can schedule your test."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "CedarWorks",
+      "role": "Data Engineer",
+      "status": "assessment",
+      "date": { "hasDate": false }
+    }
+  },
+  {
+    "id": "sample-assessment-nodate-13",
+    "description": "Assessment invitation with no date at all",
+    "email": {
+      "messageId": "eval-msg-13",
+      "threadId": "eval-thread-13",
+      "sender": "Bluepeak Hiring <hiring@bluepeak.example>",
+      "subject": "Assessment Invitation - Bluepeak",
+      "date": "2026-12-01T11:00:00Z",
+      "body": "Dear Candidate, Greetings from Bluepeak! You are invited to our online coding challenge for the QA Engineer role. Access details will follow soon.",
+      "snippet": "You are invited to our online coding challenge for the QA Engineer role."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "Bluepeak",
+      "role": "QA Engineer",
+      "status": "assessment",
+      "date": { "hasDate": false }
+    }
+  },
+  {
+    "id": "sample-assessment-within-days-14",
+    "description": "Assessment with 'within 7 days' deadline",
+    "email": {
+      "messageId": "eval-msg-14",
+      "threadId": "eval-thread-14",
+      "sender": "SignalGrid <tests@signalgrid.example>",
+      "subject": "Take-home coding challenge - SignalGrid",
+      "date": "2026-12-01T15:00:00Z",
+      "body": "Hi, please complete your SignalGrid Systems Engineer take-home challenge within 7 days of this email.",
+      "snippet": "Please complete your SignalGrid Systems Engineer take-home challenge within 7 days."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "SignalGrid",
+      "role": "Systems Engineer",
+      "status": "assessment",
+      "date": {
+        "hasDate": true,
+        "eventAtIso": "2026-12-08T00:00:00.000Z",
+        "hasTime": false,
+        "kind": "deadline"
+      }
+    }
+  },
+  {
+    "id": "sample-interview-reschedule-15",
+    "description": "Rescheduled interview confirmation -> new confirmed date",
+    "email": {
+      "messageId": "eval-msg-15",
+      "threadId": "eval-thread-15",
+      "sender": "Elena Gomez <elena@brightpath.example>",
+      "subject": "Rescheduled: Final Interview with BrightPath",
+      "date": "2026-12-02T10:00:00Z",
+      "body": "Hi, we have moved your Senior Designer interview at BrightPath from Dec 5 to December 9, 2026 at 2:30 PM UTC.",
+      "snippet": "We have moved your Senior Designer interview at BrightPath to December 9, 2026 at 2:30 PM UTC."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "BrightPath",
+      "role": "Senior Designer",
+      "status": "interview",
+      "date": {
+        "hasDate": true,
+        "eventAtIso": "2026-12-09T14:30:00.000Z",
+        "hasTime": true,
+        "kind": "scheduled"
+      }
+    }
+  },
+  {
+    "id": "sample-assessment-dateonly-16",
+    "description": "Assessment with date only (no time)",
+    "email": {
+      "messageId": "eval-msg-16",
+      "threadId": "eval-thread-16",
+      "sender": "Silverline <careers@silverline.example>",
+      "subject": "Online test date - Silverline",
+      "date": "2026-12-01T10:00:00Z",
+      "body": "Your online test for the Cloud Engineer role at Silverline is on December 14, 2026.",
+      "snippet": "Your online test for the Cloud Engineer role at Silverline is on December 14, 2026."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "Silverline",
+      "role": "Cloud Engineer",
+      "status": "assessment",
+      "date": {
+        "hasDate": true,
+        "eventAtIso": "2026-12-14T00:00:00.000Z",
+        "hasTime": false,
+        "kind": "scheduled"
+      }
+    }
+  },
+  {
+    "id": "sample-applied-ignoredate-17",
+    "description": "Applied email mentioning job posting date -> no event date",
+    "email": {
+      "messageId": "eval-msg-17",
+      "threadId": "eval-thread-17",
+      "sender": "SummitTech <no-reply@summittech.example>",
+      "subject": "Application received for Security Analyst",
+      "date": "2026-12-01T13:00:00Z",
+      "body": "Thank you for applying for the Security Analyst role at SummitTech (posted Nov 28, 2026). We will review your application.",
+      "snippet": "Thank you for applying for the Security Analyst role at SummitTech."
+    },
+    "expected": {
+      "is_job_related": true,
+      "company": "SummitTech",
+      "role": "Security Analyst",
+      "status": "applied",
+      "date": { "hasDate": false }
+    }
+  }
+]
