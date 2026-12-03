@@ -4,6 +4,10 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, MailCheck } from "lucide-react";
+import {
+  SIGN_IN_ENABLED,
+  SignInDisabledDialog,
+} from "@/components/landing/sign-in-disabled-dialog";
 import { cn } from "@/lib/utils";
 
 /**
@@ -201,6 +205,7 @@ export function HeroSection() {
   });
 
   const [anim, setAnim] = useState<HeroAnimState>(INITIAL_REST_STATE);
+  const [signInDialogOpen, setSignInDialogOpen] = useState(false);
 
   // Detect reduced motion, viewport size, pointer type, tab visibility, and intersection
   useEffect(() => {
@@ -897,36 +902,52 @@ export function HeroSection() {
             !prefersReducedMotion && "animate-hero-cta"
           )}
         >
-          <Link
-            href="/sign-up"
-            className="group flex h-12 items-center justify-center gap-3 rounded-full border border-blue-400/30 bg-[#1D4ED8] px-7 py-3 text-base font-semibold text-white shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1E40AF] hover:shadow-[0_10px_26px_rgba(29,78,216,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FDFBF7] active:translate-y-0"
-          >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white p-1 shadow-xs">
-              <svg className="h-full w-full" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.15z"
-                  fill="#4285F4"
+          {(() => {
+            const ctaClassName =
+              "group flex h-12 cursor-pointer items-center justify-center gap-3 rounded-full border border-blue-400/30 bg-[#1D4ED8] px-7 py-3 text-base font-semibold text-white shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1E40AF] hover:shadow-[0_10px_26px_rgba(29,78,216,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FDFBF7] active:translate-y-0";
+            const ctaContent = (
+              <>
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white p-1 shadow-xs">
+                  <svg className="h-full w-full" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.15z"
+                      fill="#4285F4"
+                    />
+                    <path
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
+                      fill="#34A853"
+                    />
+                    <path
+                      d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.17 0 9.99 0 12s.45 3.83 1.25 5.42l4.03-3.15z"
+                      fill="#FBBC05"
+                    />
+                    <path
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
+                      fill="#EA4335"
+                    />
+                  </svg>
+                </span>
+                <span className="tracking-wide">Connect Gmail</span>
+                <ArrowRight
+                  className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+                  aria-hidden="true"
                 />
-                <path
-                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
-                  fill="#34A853"
-                />
-                <path
-                  d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.17 0 9.99 0 12s.45 3.83 1.25 5.42l4.03-3.15z"
-                  fill="#FBBC05"
-                />
-                <path
-                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
-                  fill="#EA4335"
-                />
-              </svg>
-            </span>
-            <span className="tracking-wide">Connect Gmail</span>
-            <ArrowRight
-              className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
-              aria-hidden="true"
-            />
-          </Link>
+              </>
+            );
+            return SIGN_IN_ENABLED ? (
+              <Link href="/sign-up" className={ctaClassName}>
+                {ctaContent}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSignInDialogOpen(true)}
+                className={ctaClassName}
+              >
+                {ctaContent}
+              </button>
+            );
+          })()}
 
           <p className="max-w-full text-xs font-medium text-[#6B7280]">
             Read-only access. Disconnect and delete your data anytime.
@@ -945,6 +966,10 @@ export function HeroSection() {
       >
         <ChevronDown className="h-4 w-4" aria-hidden="true" />
       </a>
+      <SignInDisabledDialog
+        open={signInDialogOpen}
+        onOpenChange={setSignInDialogOpen}
+      />
     </section>
   );
 }

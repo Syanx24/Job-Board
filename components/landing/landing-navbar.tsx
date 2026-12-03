@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import { BrandIcon } from "@/components/brand-logo";
 import { ClerkUserButton } from "@/components/clerk-user-button";
+import {
+  SIGN_IN_ENABLED,
+  SignInDisabledDialog,
+} from "@/components/landing/sign-in-disabled-dialog";
 import { cn } from "@/lib/utils";
 
 const SHOW_PRIVACY_LINK = false;
@@ -138,6 +142,7 @@ export function LandingNavbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
+  const [signInDialogOpen, setSignInDialogOpen] = useState(false);
 
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const menuPanelRef = useRef<HTMLDivElement | null>(null);
@@ -343,7 +348,7 @@ export function LandingNavbar() {
                 <ClerkUserButton size="header" />
               </div>
             </div>
-          ) : (
+          ) : SIGN_IN_ENABLED ? (
             <Link
               href="/sign-in"
               className={cn(
@@ -353,6 +358,17 @@ export function LandingNavbar() {
             >
               Sign in
             </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSignInDialogOpen(true)}
+              className={cn(
+                "inline-flex h-10 cursor-pointer items-center justify-center rounded-full border border-[#D1D5DB] bg-white/85 px-5 text-sm font-medium text-[#111827] shadow-2xs transition-colors duration-300 ease-out hover:border-[#1D4ED8] hover:bg-[#1D4ED8] hover:text-white",
+                FOCUS_RING_CLASS
+              )}
+            >
+              Sign in
+            </button>
           )}
 
           {/* Mobile menu trigger (< 768px) — morphs between 3 bars and X */}
@@ -486,6 +502,10 @@ export function LandingNavbar() {
           </div>
         </div>
       )}
+      <SignInDisabledDialog
+        open={signInDialogOpen}
+        onOpenChange={setSignInDialogOpen}
+      />
     </header>
   );
 }
