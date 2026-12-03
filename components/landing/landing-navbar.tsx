@@ -5,10 +5,8 @@ import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import { BrandIcon } from "@/components/brand-logo";
 import { ClerkUserButton } from "@/components/clerk-user-button";
-import {
-  SIGN_IN_ENABLED,
-  SignInDisabledDialog,
-} from "@/components/landing/sign-in-disabled-dialog";
+import { SignInDisabledDialog } from "@/components/landing/sign-in-disabled-dialog";
+import { SIGN_IN_ENABLED } from "@/lib/auth-flags";
 import { cn } from "@/lib/utils";
 
 const SHOW_PRIVACY_LINK = false;

@@ -5,10 +5,8 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ClosingFaq } from "@/components/landing/closing-faq";
 import { FooterCtaVisual } from "@/components/landing/footer-cta-visual";
-import {
-  SIGN_IN_ENABLED,
-  SignInDisabledDialog,
-} from "@/components/landing/sign-in-disabled-dialog";
+import { SignInDisabledDialog } from "@/components/landing/sign-in-disabled-dialog";
+import { SIGN_IN_ENABLED } from "@/lib/auth-flags";
 import { cn } from "@/lib/utils";
 
 const HEADLINE_SENTENCES = [

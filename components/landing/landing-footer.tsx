@@ -3,10 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Heart } from "lucide-react";
-import {
-  SIGN_IN_ENABLED,
-  SignInDisabledDialog,
-} from "@/components/landing/sign-in-disabled-dialog";
+import { SignInDisabledDialog } from "@/components/landing/sign-in-disabled-dialog";
+import { SIGN_IN_ENABLED } from "@/lib/auth-flags";
 
 const AUTHOR_NAME = "Sayan";
 const PORTFOLIO_URL = "https://syanx24.github.io/my-portfolio/";

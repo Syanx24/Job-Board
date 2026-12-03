@@ -1,6 +1,5 @@
 "use client";
 
-import { SIGN_IN_ENABLED } from "@/lib/auth-flags";
 import {
   Dialog,
   DialogClose,
@@ -10,8 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-
-export { SIGN_IN_ENABLED };
 
 const DIALOG_TITLE = "Job Board is invite-only right now";
 const DIALOG_BODY =

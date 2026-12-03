@@ -4,10 +4,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, MailCheck } from "lucide-react";
-import {
-  SIGN_IN_ENABLED,
-  SignInDisabledDialog,
-} from "@/components/landing/sign-in-disabled-dialog";
+import { SignInDisabledDialog } from "@/components/landing/sign-in-disabled-dialog";
+import { SIGN_IN_ENABLED } from "@/lib/auth-flags";
 import { cn } from "@/lib/utils";
 
 /**
