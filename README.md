@@ -1,1 +1,1 @@
-under development..
+Under development: The deployed version has limited functionality. Sign-in is disabled because the app runs on free-tier services and Gmail access is restricted to approved test users. For a full walkthrough, feel free to ask me for a live local demo.
