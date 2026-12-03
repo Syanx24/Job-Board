@@ -1,5 +1,12 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import { Heart } from "lucide-react";
+import {
+  SIGN_IN_ENABLED,
+  SignInDisabledDialog,
+} from "@/components/landing/sign-in-disabled-dialog";
 
 const AUTHOR_NAME = "Sayan";
 const PORTFOLIO_URL = "https://syanx24.github.io/my-portfolio/";
@@ -11,6 +18,8 @@ const FOCUS_RING_CLASS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F8F5EE]";
 
 export function LandingFooter() {
+  const [signInDialogOpen, setSignInDialogOpen] = useState(false);
+
   return (
     <footer className="w-full border-t border-[#EFECE3] bg-[#F8F5EE] py-4">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-10">
@@ -79,12 +88,22 @@ export function LandingFooter() {
             >
               How it works
             </a>
-            <Link
-              href="/board"
-              className={`inline-flex min-h-11 items-center rounded-sm text-[#4B5563] transition-colors hover:text-[#111827] max-md:-my-3 md:min-h-0 ${FOCUS_RING_CLASS}`}
-            >
-              Board
-            </Link>
+            {SIGN_IN_ENABLED ? (
+              <Link
+                href="/board"
+                className={`inline-flex min-h-11 items-center rounded-sm text-[#4B5563] transition-colors hover:text-[#111827] max-md:-my-3 md:min-h-0 ${FOCUS_RING_CLASS}`}
+              >
+                Board
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSignInDialogOpen(true)}
+                className={`inline-flex min-h-11 cursor-pointer items-center rounded-sm text-[#4B5563] transition-colors hover:text-[#111827] max-md:-my-3 md:min-h-0 ${FOCUS_RING_CLASS}`}
+              >
+                Board
+              </button>
+            )}
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/90 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 shadow-[0_0_10px_rgba(16,185,129,0.22)]">
               <span
                 aria-hidden="true"
@@ -95,6 +114,10 @@ export function LandingFooter() {
           </div>
         </div>
       </div>
+      <SignInDisabledDialog
+        open={signInDialogOpen}
+        onOpenChange={setSignInDialogOpen}
+      />
     </footer>
   );
 }
