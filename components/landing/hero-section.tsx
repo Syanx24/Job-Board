@@ -147,8 +147,7 @@ function StagePill({
 
 function getEmailCardTransform(
   scene: SceneId,
-  phase: EmailTravelPhase,
-  mobile: boolean
+  phase: EmailTravelPhase
 ): { transform: string; opacity: number; transition: string } {
   if (!scene || phase === "hidden") {
     return {
@@ -158,11 +157,8 @@ function getEmailCardTransform(
     };
   }
 
-  const startOffset = mobile
-    ? scene === "meta"
-      ? "translate3d(96px, -24px, 0)"
-      : "translate3d(-96px, -24px, 0)"
-    : scene === "meta"
+  const startOffset =
+    scene === "meta"
       ? "translate3d(178px, -74px, 0)"
       : scene === "stripe"
         ? "translate3d(-178px, -74px, 0)"
@@ -198,7 +194,6 @@ export function HeroSection() {
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [isInView, setIsInView] = useState(true);
   const [isTabVisible, setIsTabVisible] = useState(true);
-  const [isMobile, setIsMobile] = useState(false);
   const [canParallax, setCanParallax] = useState(false);
   const [parallax, setParallax] = useState<{ x: number; y: number }>({
     x: 0,
@@ -218,7 +213,6 @@ export function HeroSection() {
       const desktop = desktopQuery.matches;
       const finePointer = finePointerQuery.matches;
       setPrefersReducedMotion(reduced);
-      setIsMobile(!desktop);
       setCanParallax(!reduced && desktop && finePointer);
       if (reduced) {
         setParallax({ x: 0, y: 0 });
@@ -408,20 +402,6 @@ export function HeroSection() {
         setAnim((prev) => ({ ...prev, activeScene: null }));
       });
 
-      if (isMobile) {
-        // Shortened 2-scene loop on mobile
-        t += HERO_TIMING.loopResetRestMs;
-        after(t, () => {
-          setAnim((prev) => ({
-            ...prev,
-            metaStage: "Applied",
-            stripeStage: "Applied",
-          }));
-        });
-        after(t + 500, runLoop);
-        return;
-      }
-
       // --- SCENE 3: FIGMA (Applied -> Not sure + hint -> Assessment) ---
       t += rest;
       after(t, () => {
@@ -508,7 +488,7 @@ export function HeroSection() {
       if (raf1 !== null) cancelAnimationFrame(raf1);
       if (raf2 !== null) cancelAnimationFrame(raf2);
     };
-  }, [prefersReducedMotion, isInView, isTabVisible, isMobile]);
+  }, [prefersReducedMotion, isInView, isTabVisible]);
 
   const displayState = prefersReducedMotion ? REDUCED_MOTION_STILL_STATE : anim;
 
@@ -547,8 +527,7 @@ export function HeroSection() {
     : null;
   const emailCardMotion = getEmailCardTransform(
     displayState.activeScene,
-    displayState.emailPhase,
-    isMobile
+    displayState.emailPhase
   );
 
   const lineTransition = (highlighted: boolean): CSSProperties => ({
@@ -563,7 +542,7 @@ export function HeroSection() {
       ref={sectionRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="relative flex min-h-[calc(100svh-4rem)] w-full flex-col items-center justify-between overflow-hidden bg-[#FDFBF7] px-5 pt-4 pb-5 sm:px-10 lg:pt-6 lg:pb-6"
+      className="relative flex w-full flex-col items-center justify-between overflow-hidden bg-[#FDFBF7] px-4 pt-5 pb-4 sm:px-8 md:min-h-[calc(100svh-4rem)] md:px-10 md:pt-4 md:pb-5 lg:pt-6 lg:pb-6"
     >
       {/* Warm Radiant Sun & Cobalt Aura */}
       <div
@@ -604,11 +583,14 @@ export function HeroSection() {
       </svg>
 
       {/* Main Centered Hero Container */}
-      <div className="relative z-10 my-auto flex w-full max-w-5xl flex-col items-center text-center">
+      <div className="relative z-10 flex w-full max-w-5xl flex-col items-center text-center md:my-auto">
         {/* Decorative Animated Orbit Stage (Hidden from screen readers) */}
-        <div aria-hidden="true" className="relative mb-4 w-full max-w-[820px]">
-          {/* Desktop Orbit (4 chips + dotted lines + center emblem + sliding email) */}
-          <div className="relative hidden h-[228px] w-full md:block lg:h-[248px]">
+        <div
+          aria-hidden="true"
+          className="mobile-hero-orbit-container relative mb-3 w-full max-w-[820px] md:mb-4"
+        >
+          {/* Orbit (4 chips + dotted lines + center emblem + sliding email) */}
+          <div className="mobile-hero-orbit-stage relative md:h-[228px] md:w-full lg:h-[248px]">
             {/* Faint Dotted Connector Lines */}
             <svg
               viewBox="0 0 820 248"
@@ -868,7 +850,7 @@ export function HeroSection() {
               </div>
             </div>
 
-            {/* Traveling Sample Email Card (Desktop) */}
+            {/* Traveling Sample Email Card */}
             {activeEmail && (
               <div
                 style={emailCardMotion}
@@ -882,140 +864,6 @@ export function HeroSection() {
                 </p>
                 <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-[#6B7280]">
                   {activeEmail.snippet}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Mobile Orbit (< 768px): 2 chips (Stripe + Meta) + smaller center icon */}
-          <div className="relative mx-auto flex h-[146px] w-full max-w-[360px] items-center justify-between md:hidden">
-            <svg
-              viewBox="0 0 360 146"
-              fill="none"
-              className="pointer-events-none absolute inset-0 h-full w-full"
-            >
-              <line
-                x1="64"
-                y1="56"
-                x2="148"
-                y2="62"
-                stroke="#6B7280"
-                strokeOpacity="0.15"
-                strokeWidth="1.5"
-                strokeDasharray="4 6"
-              />
-              <line
-                x1="296"
-                y1="56"
-                x2="212"
-                y2="62"
-                stroke="#6B7280"
-                strokeOpacity="0.15"
-                strokeWidth="1.5"
-                strokeDasharray="4 6"
-              />
-              <line
-                x1="64"
-                y1="56"
-                x2="148"
-                y2="62"
-                stroke="#059669"
-                strokeWidth="2"
-                strokeDasharray="4 6"
-                style={lineTransition(displayState.highlightedLine === "stripe")}
-              />
-              <line
-                x1="296"
-                y1="56"
-                x2="212"
-                y2="62"
-                stroke="#1D4ED8"
-                strokeWidth="2"
-                strokeDasharray="4 6"
-                style={lineTransition(displayState.highlightedLine === "meta")}
-              />
-            </svg>
-
-            {/* Mobile Left Chip: Stripe */}
-            <div className="relative z-10 flex flex-col items-center gap-1">
-              <div
-                className={cn(
-                  "flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-[#D1FAE5] bg-white shadow-sm transition-shadow duration-500",
-                  displayState.showStripeGlow &&
-                    "shadow-[0_0_0_5px_rgba(16,185,129,0.16)]"
-                )}
-              >
-                <Image
-                  src="/images/landing/logos/Stripe.png"
-                  alt=""
-                  width={36}
-                  height={36}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-              <StagePill
-                stage={displayState.stripeStage}
-                popKey={displayState.stripePopKey}
-              />
-            </div>
-
-            {/* Mobile Center Icon */}
-            <div className="relative z-10 flex flex-col items-center">
-              <div
-                key={`m-${displayState.pulseKey}`}
-                className={cn(
-                  "relative",
-                  displayState.pulseKey > 0 && "animate-hero-pulse"
-                )}
-              >
-                <div className="absolute -inset-2 rounded-full bg-gradient-to-tr from-[#F59E0B] via-[#FBBF24] to-[#FEF08A] opacity-65 blur-sm" />
-                <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-b from-[#1D4ED8] to-[#0F2E78] p-1 shadow-md">
-                  <div className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-tr from-amber-50 via-white to-sky-50">
-                    <MailCheck className="h-7 w-7 text-[#1D4ED8]" />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-2 flex items-center gap-1 rounded-full border border-amber-400/40 bg-[#111827] px-2.5 py-0.5 font-mono text-[9px] font-bold tracking-wider whitespace-nowrap text-[#FEF08A] uppercase shadow-sm">
-                <span
-                  className={cn(
-                    "h-1.5 w-1.5 rounded-full",
-                    displayState.isReading
-                      ? "bg-[#60A5FA]"
-                      : "animate-pulse bg-[#FBBF24]"
-                  )}
-                />
-                {displayState.isReading ? "READING..." : "SYNC INBOX"}
-              </div>
-            </div>
-
-            {/* Mobile Right Chip: Meta */}
-            <div className="relative z-10 flex flex-col items-center gap-1">
-              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-[#FEF08A] bg-white p-1.5 shadow-sm">
-                <Image
-                  src="/images/landing/logos/meta.png"
-                  alt=""
-                  width={24}
-                  height={24}
-                  className="h-full w-full object-contain"
-                />
-              </div>
-              <StagePill
-                stage={displayState.metaStage}
-                popKey={displayState.metaPopKey}
-              />
-            </div>
-
-            {/* Traveling Sample Email Card (Mobile) */}
-            {activeEmail && displayState.activeScene !== "figma" && (
-              <div
-                style={emailCardMotion}
-                className="pointer-events-none absolute top-[42%] left-1/2 z-20 w-44 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-[#EFECE3] bg-white p-2 text-left shadow-lg"
-              >
-                <p className="truncate font-mono text-[9px] font-semibold text-[#1D4ED8]">
-                  {activeEmail.sender}
-                </p>
-                <p className="truncate text-[11px] font-bold text-[#111827]">
-                  {activeEmail.subject}
                 </p>
               </div>
             )}
@@ -1034,7 +882,7 @@ export function HeroSection() {
           </span>
           <span
             className={cn(
-              "text-base leading-[1.3] font-medium tracking-normal text-[#4B5563] sm:text-xl lg:text-[1.35rem]",
+              "mobile-hero-subtitle font-medium tracking-normal text-[#4B5563] max-md:whitespace-nowrap md:text-xl md:leading-[1.3] lg:text-[1.35rem]",
               !prefersReducedMotion && "animate-hero-2"
             )}
           >
@@ -1080,7 +928,7 @@ export function HeroSection() {
             />
           </Link>
 
-          <p className="text-xs font-medium text-[#6B7280]">
+          <p className="max-w-full text-xs font-medium text-[#6B7280]">
             Read-only access. Disconnect and delete your data anytime.
           </p>
         </div>

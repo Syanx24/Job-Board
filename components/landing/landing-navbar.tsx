@@ -1,17 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
-import { Menu } from "lucide-react";
 import { BrandIcon } from "@/components/brand-logo";
 import { ClerkUserButton } from "@/components/clerk-user-button";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 const SHOW_PRIVACY_LINK = false;
@@ -134,24 +127,145 @@ const SECTION_ID_LIST: readonly SectionId[] = [
   SECTION_IDS.preview,
 ];
 
+const MOBILE_MENU_ANIMATION_MS = 230;
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function LandingNavbar() {
   const { isLoaded, isSignedIn } = useAuth();
   const scrolled = useNavScrolled(SCROLL_THRESHOLD_PX);
   const activeSection = useActiveSection(SECTION_ID_LIST, !scrolled);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+  const [menuVisible, setMenuVisible] = useState(false);
+
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const menuPanelRef = useRef<HTMLDivElement | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  const menuRendered = mobileMenuOpen || isClosing;
+
+  const setMobileMenu = useCallback((nextOpen: boolean) => {
+    if (closeTimerRef.current !== null) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    if (nextOpen) {
+      setIsClosing(false);
+      setMobileMenuOpen(true);
+
+      if (reducedMotion) {
+        setMenuVisible(true);
+        return;
+      }
+
+      setMenuVisible(false);
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = requestAnimationFrame(() => {
+          rafRef.current = null;
+          setMenuVisible(true);
+        });
+      });
+      return;
+    }
+
+    setMobileMenuOpen(false);
+    setMenuVisible(false);
+    menuButtonRef.current?.focus({ preventScroll: true });
+
+    if (reducedMotion) {
+      setIsClosing(false);
+      return;
+    }
+
+    setIsClosing(true);
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      setIsClosing(false);
+    }, MOBILE_MENU_ANIMATION_MS);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        clearTimeout(closeTimerRef.current);
+      }
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const panelEl = menuPanelRef.current;
+    if (!panelEl) return;
+
+    const initialFocusables = Array.from(
+      panelEl.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+    );
+    initialFocusables[0]?.focus({ preventScroll: true });
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMobileMenu(false);
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+
+      const panelFocusables = Array.from(
+        panelEl.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+      );
+      const focusables = [
+        ...(menuButtonRef.current ? [menuButtonRef.current] : []),
+        ...panelFocusables,
+      ];
+      if (focusables.length === 0) return;
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+
+      if (event.shiftKey) {
+        if (!active || active === first || !focusables.includes(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !focusables.includes(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [mobileMenuOpen, setMobileMenu]);
 
   return (
     <header className="fixed top-0 right-0 left-0 z-50 h-16">
-      {/* Opacity-only backdrop fade on scroll */}
+      {/* Opacity-only backdrop fade on scroll (or while mobile menu is open) */}
       <div
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute inset-0 border-b border-[#E5E7EB]/80 bg-[#FDFBF7]/90 backdrop-blur-md transition-opacity duration-200 ease-out",
-          scrolled ? "opacity-100" : "opacity-0"
+          "pointer-events-none absolute inset-0 z-20 border-b border-[#E5E7EB]/80 bg-[#FDFBF7]/90 backdrop-blur-md transition-opacity duration-200 ease-out motion-reduce:duration-0",
+          scrolled || menuVisible ? "opacity-100" : "opacity-0"
         )}
       />
 
-      <div className="relative mx-auto flex h-16 max-w-[1440px] items-center justify-between px-5 sm:px-10">
+      <div className="relative z-30 mx-auto flex h-16 max-w-[1440px] items-center justify-between px-5 sm:px-10">
         <a
           href="#top"
           onClick={(e) => {
@@ -241,79 +355,137 @@ export function LandingNavbar() {
             </Link>
           )}
 
-          {/* Mobile menu trigger (< 768px) */}
+          {/* Mobile menu trigger (< 768px) — morphs between 3 bars and X */}
           <button
+            ref={menuButtonRef}
             type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="Open navigation menu"
+            onClick={() => setMobileMenu(!mobileMenuOpen)}
+            aria-label={
+              mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
+            }
             aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-nav-menu"
             className={cn(
               "inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#E5E7EB] bg-white/85 text-[#111827] transition-colors hover:bg-white md:hidden",
               FOCUS_RING_CLASS
             )}
           >
-            <Menu className="h-5 w-5" aria-hidden="true" />
+            <span
+              aria-hidden="true"
+              className="relative flex h-4 w-5 items-center justify-center"
+            >
+              <span
+                className={cn(
+                  "absolute h-[1.75px] w-4 rounded-full bg-current transition-[transform,opacity] duration-200 ease-out motion-reduce:duration-0",
+                  mobileMenuOpen
+                    ? "translate-y-0 rotate-45"
+                    : "-translate-y-[5px] rotate-0"
+                )}
+              />
+              <span
+                className={cn(
+                  "absolute h-[1.75px] w-4 rounded-full bg-current transition-[transform,opacity] duration-200 ease-out motion-reduce:duration-0",
+                  mobileMenuOpen
+                    ? "scale-x-0 opacity-0"
+                    : "scale-x-100 opacity-100"
+                )}
+              />
+              <span
+                className={cn(
+                  "absolute h-[1.75px] w-4 rounded-full bg-current transition-[transform,opacity] duration-200 ease-out motion-reduce:duration-0",
+                  mobileMenuOpen
+                    ? "translate-y-0 -rotate-45"
+                    : "translate-y-[5px] rotate-0"
+                )}
+              />
+            </span>
           </button>
         </div>
       </div>
 
-      {/* Mobile Navigation Sheet */}
-      <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-        <SheetContent aria-label="Mobile navigation">
-          <SheetHeader>
-            <SheetTitle>Navigation</SheetTitle>
-          </SheetHeader>
+      {/* Mobile Navigation Dropdown (< 768px) — fades & slides down from under the nav */}
+      {menuRendered && (
+        <div
+          className={cn(
+            "fixed inset-x-0 top-16 bottom-0 z-10 md:hidden",
+            !mobileMenuOpen && "pointer-events-none"
+          )}
+        >
+          {/* Light backdrop fade */}
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileMenu(false)}
+            className={cn(
+              "absolute inset-0 bg-[#111827]/20 backdrop-blur-[2px] transition-opacity duration-[220ms] ease-out motion-reduce:duration-0",
+              menuVisible ? "opacity-100" : "opacity-0"
+            )}
+          />
 
-          <nav
-            aria-label="Mobile navigation links"
-            className="mt-6 flex flex-col gap-1"
+          {/* Menu panel */}
+          <div
+            ref={menuPanelRef}
+            id="mobile-nav-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile navigation"
+            className={cn(
+              "relative border-b border-[#EFECE3] bg-[#FDFBF7]/98 px-5 pt-2.5 pb-4 shadow-lg backdrop-blur-md transition-[transform,opacity] duration-[220ms] ease-out motion-reduce:duration-0",
+              menuVisible
+                ? "translate-y-0 opacity-100"
+                : "-translate-y-3 opacity-0"
+            )}
           >
-            {NAV_SECTIONS.map((item) => {
-              const isActive = activeSection === item.id;
-              return (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  aria-current={isActive ? "location" : undefined}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    setMobileMenuOpen(false);
-                    scrollToSection(item.id);
-                  }}
+            <nav
+              aria-label="Mobile navigation links"
+              className="flex flex-col gap-1"
+            >
+              {NAV_SECTIONS.map((item) => {
+                const isActive = activeSection === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    aria-current={isActive ? "location" : undefined}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setMobileMenu(false);
+                      scrollToSection(item.id);
+                    }}
+                    className={cn(
+                      "flex min-h-[44px] items-center justify-between rounded-xl px-3.5 text-sm font-medium transition-colors",
+                      isActive
+                        ? "bg-[#FAF7F0] font-semibold text-[#111827]"
+                        : "text-[#4B5563] hover:bg-[#FAF7F0] hover:text-[#111827]",
+                      FOCUS_RING_CLASS
+                    )}
+                  >
+                    <span>{item.label}</span>
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]"
+                      />
+                    )}
+                  </a>
+                );
+              })}
+
+              {SHOW_PRIVACY_LINK && (
+                <Link
+                  href="/privacy"
+                  onClick={() => setMobileMenu(false)}
                   className={cn(
-                    "flex min-h-[44px] items-center justify-between rounded-xl px-3.5 text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-[#FAF7F0] font-semibold text-[#111827]"
-                      : "text-[#4B5563] hover:bg-[#FAF7F0] hover:text-[#111827]",
+                    "flex min-h-[44px] items-center rounded-xl px-3.5 text-sm font-medium text-[#4B5563] transition-colors hover:bg-[#FAF7F0] hover:text-[#111827]",
                     FOCUS_RING_CLASS
                   )}
                 >
-                  <span>{item.label}</span>
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]"
-                    />
-                  )}
-                </a>
-              );
-            })}
-
-            {SHOW_PRIVACY_LINK && (
-              <Link
-                href="/privacy"
-                onClick={() => setMobileMenuOpen(false)}
-                className={cn(
-                  "flex min-h-[44px] items-center rounded-xl px-3.5 text-sm font-medium text-[#4B5563] transition-colors hover:bg-[#FAF7F0] hover:text-[#111827]",
-                  FOCUS_RING_CLASS
-                )}
-              >
-                Privacy
-              </Link>
-            )}
-          </nav>
-        </SheetContent>
-      </Sheet>
+                  Privacy
+                </Link>
+              )}
+            </nav>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

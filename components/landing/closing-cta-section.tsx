@@ -63,21 +63,21 @@ export function ClosingCtaSection() {
   return (
     <section
       ref={sectionRef}
-      className="relative flex w-full flex-col items-center overflow-hidden bg-[#FDFBF7] px-6 pt-8 pb-20 text-center sm:px-10 sm:pt-10 sm:pb-24"
+      className="relative flex w-full flex-col items-center overflow-hidden bg-[#FDFBF7] px-5 pt-8 pb-16 text-center sm:px-10 md:pt-10 md:pb-24"
     >
       <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-col items-center">
         <FooterCtaVisual />
 
-        <h2 className="mb-4 w-full text-balance text-[clamp(1.75rem,3.6vw+0.85rem,3rem)] leading-[1.15] font-extrabold tracking-tight text-[#111827]">
-          <span className="block text-balance md:whitespace-nowrap">
+        <h2 className="mobile-closing-heading mb-4 w-full font-extrabold tracking-tight text-[#111827] md:text-[clamp(1.75rem,3.6vw+0.85rem,3rem)] md:leading-[1.15]">
+          <span className="block whitespace-nowrap">
             {HEADLINE_SENTENCES[0]}
           </span>{" "}
-          <span className="block text-balance md:whitespace-nowrap">
+          <span className="block whitespace-nowrap">
             {HEADLINE_SENTENCES[1]}
           </span>
         </h2>
 
-        <p className="mb-8 max-w-lg text-balance text-base leading-relaxed text-[#4B5563] sm:text-lg">
+        <p className="mobile-closing-subtitle mb-8 max-w-lg leading-relaxed text-[#4B5563] max-md:w-max max-md:self-center max-md:whitespace-nowrap md:text-balance md:text-lg">
           {SUPPORTING_LINE}
         </p>
 

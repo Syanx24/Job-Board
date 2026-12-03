@@ -155,8 +155,8 @@ const INITIAL_DEMO_CARDS: DemoCard[] = [
 function CardBody({ card }: { card: DemoCard }) {
   return (
     <>
-      <div className="flex items-start justify-between gap-1.5">
-        <p className="text-sm font-bold leading-tight text-[#111827]">
+      <div className="flex min-w-0 items-start justify-between gap-1.5">
+        <p className="text-sm font-bold leading-tight text-[#111827] max-md:min-w-0 max-md:flex-1 max-md:truncate">
           {card.company}
         </p>
         <div className="flex shrink-0 items-center gap-1">
@@ -187,25 +187,29 @@ function CardBody({ card }: { card: DemoCard }) {
         </div>
       </div>
 
-      <p className="-mt-1 text-xs text-[#6B7280]">{card.role}</p>
+      <p className="-mt-1 text-xs text-[#6B7280] max-md:min-w-0 max-md:truncate">
+        {card.role}
+      </p>
 
       {card.dateTime && card.status === "assessment" && (
-        <div className="mt-0.5 flex items-center gap-1.5 rounded-lg bg-violet-50 px-2 py-0.5 text-[10.5px] font-medium text-violet-700">
+        <div className="mt-0.5 flex min-w-0 max-w-full items-center gap-1.5 rounded-lg bg-violet-50 px-2 py-0.5 text-[10.5px] font-medium text-violet-700 max-md:gap-1 max-md:px-1.5">
           <Calendar className="h-3 w-3 shrink-0 text-violet-600" />
           <span className="whitespace-nowrap">Assessment: {card.dateTime}</span>
         </div>
       )}
 
       {card.dateTime && card.status === "interview" && (
-        <div className="mt-0.5 flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-900">
+        <div className="mt-0.5 flex min-w-0 max-w-full items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-900 max-md:gap-1 max-md:px-1.5">
           <Calendar className="h-3 w-3 shrink-0 text-amber-600" />
           <span className="whitespace-nowrap">Interview: {card.dateTime}</span>
         </div>
       )}
 
-      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#6B7280]">
+      <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-[#6B7280] max-md:gap-1">
         <Clock className="h-3 w-3 shrink-0 text-[#9CA3AF]" />
-        <span className="whitespace-nowrap">{card.updatedText}</span>
+        <span className="whitespace-nowrap max-md:truncate">
+          {card.updatedText}
+        </span>
       </div>
     </>
   );
@@ -252,7 +256,7 @@ function DraggableDemoCard({
       {...(isOverlay ? {} : listeners)}
       {...(isOverlay ? {} : attributes)}
       className={cn(
-        "flex cursor-grab touch-none flex-col gap-2.5 rounded-2xl border bg-white p-3.5 shadow-2xs transition-all select-none active:cursor-grabbing",
+        "flex cursor-grab touch-none flex-col gap-2.5 rounded-2xl border bg-white p-3.5 shadow-2xs transition-all select-none active:cursor-grabbing max-md:p-3",
         theme.cardBorder,
         isDragging && "border-dashed opacity-30",
         isHiddenByDemo && "border-dashed opacity-20",
@@ -295,17 +299,17 @@ function DroppableDemoColumn({
       <div
         data-demo-column-header={status}
         className={cn(
-          "flex items-center gap-2 border-b-2 px-2 pb-2",
+          "flex min-w-0 items-center gap-2 border-b-2 px-2 pb-2 max-md:gap-1.5 max-md:px-1.5",
           theme.border
         )}
       >
-        <span className={cn("h-2 w-2 rounded-full", theme.dot)} />
-        <span className="text-sm font-bold tracking-[0.025em] text-[#111827]">
+        <span className={cn("h-2 w-2 shrink-0 rounded-full", theme.dot)} />
+        <span className="text-sm font-bold tracking-[0.025em] text-[#111827] max-md:whitespace-nowrap max-md:text-[13px]">
           {STATUS_LABELS[status]}
         </span>
         <span
           className={cn(
-            "flex h-5 w-5 items-center justify-center rounded-full font-mono text-[11px] font-bold",
+            "flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold",
             theme.countBg
           )}
         >
@@ -313,7 +317,7 @@ function DroppableDemoColumn({
         </span>
         {status === "needs_review" && (
           <div
-            className="group/col-help relative ml-auto flex items-center cursor-help"
+            className="group/col-help relative ml-auto flex shrink-0 items-center cursor-help"
             aria-label="AI wasn't sure. Drag each card to the right stage."
           >
             <HelpCircle className="h-3.5 w-3.5 text-amber-600 transition-colors hover:text-amber-700" />
@@ -733,21 +737,21 @@ export function DemoBoard() {
   return (
     <section
       id="preview"
-      className="w-full bg-[#FDFBF7] px-6 pt-14 pb-8 sm:px-10 sm:pb-10"
+      className="w-full bg-[#FDFBF7] px-5 pt-12 pb-8 sm:px-10 md:pt-14 md:pb-10"
     >
       <div className="mx-auto max-w-[1320px]">
         <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
+          <div className="min-w-0">
             <div className="mb-1 flex items-center gap-2">
               <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#F59E0B]" />
               <span className="font-mono text-xs font-bold tracking-wider text-amber-900 uppercase">
                 Active Pipeline
               </span>
             </div>
-            <h2 className="text-3xl font-bold tracking-tight text-[#111827]">
+            <h2 className="mobile-demo-heading font-bold tracking-tight text-[#111827] max-md:whitespace-nowrap md:text-3xl">
               Every application, in the right column.
             </h2>
-            <p className="mt-2 inline-block rounded-lg border border-[#EFECE3] bg-[#F8F5EE] px-2.5 py-1 text-xs font-medium text-[#4B5563]">
+            <p className="mt-2 inline-block max-w-full rounded-lg border border-[#EFECE3] bg-[#F8F5EE] px-2.5 py-1 text-xs font-medium text-[#4B5563] max-md:text-balance">
               Drag cards to see how it works, or watch the live demo.
             </p>
           </div>
@@ -757,7 +761,7 @@ export function DemoBoard() {
             onClick={handleDemoButton}
             disabled={isPlaying}
             className={cn(
-              "inline-flex h-9 items-center gap-2 self-start rounded-full border px-4 text-xs font-medium shadow-2xs transition sm:self-auto",
+              "hidden h-9 items-center gap-2 self-start rounded-full border px-4 text-xs font-medium shadow-2xs transition sm:self-auto md:inline-flex",
               isPlaying
                 ? "border-blue-200 bg-blue-50 text-[#1D4ED8]"
                 : "border-[#EFECE3] bg-white text-[#374151] hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
@@ -797,7 +801,7 @@ export function DemoBoard() {
             <div className="w-full overflow-x-auto p-1 xl:overflow-visible">
               <div
                 ref={gridRef}
-                className="relative grid min-h-[520px] min-w-[1040px] grid-cols-6 gap-3.5"
+                className="relative grid min-h-[520px] min-w-[1040px] grid-cols-6 gap-3.5 max-md:min-w-[1230px]"
               >
               {APPLICATION_STATUSES.map((status) => (
                 <DroppableDemoColumn
@@ -831,7 +835,7 @@ export function DemoBoard() {
                         : "transform 220ms ease-out, opacity 200ms ease",
                     }}
                     className={cn(
-                      "pointer-events-none absolute z-30 flex flex-col gap-2.5 rounded-2xl border-2 bg-white p-3.5 shadow-[0_22px_45px_-12px_rgba(17,24,39,0.28)] ring-2 ring-[#1D4ED8]/25",
+                      "pointer-events-none absolute z-30 flex flex-col gap-2.5 rounded-2xl border-2 bg-white p-3.5 shadow-[0_22px_45px_-12px_rgba(17,24,39,0.28)] ring-2 ring-[#1D4ED8]/25 max-md:p-3",
                       isForwardLifted ? "opacity-100" : "opacity-0",
                       highlightColumns.size > 0
                         ? "border-amber-300"
@@ -895,7 +899,7 @@ export function DemoBoard() {
                           : "transform 160ms ease-out, opacity 200ms ease",
                       }}
                       className={cn(
-                        "pointer-events-none absolute z-30 flex flex-col gap-2.5 rounded-2xl border-2 bg-white p-3.5 shadow-[0_22px_45px_-12px_rgba(17,24,39,0.28)] ring-2 ring-[#1D4ED8]/20",
+                        "pointer-events-none absolute z-30 flex flex-col gap-2.5 rounded-2xl border-2 bg-white p-3.5 shadow-[0_22px_45px_-12px_rgba(17,24,39,0.28)] ring-2 ring-[#1D4ED8]/20 max-md:p-3",
                         COLUMN_STYLES[item.card.status].cardBorder
                       )}
                     >

@@ -31,11 +31,11 @@ export function HowItWorks() {
     <section
       ref={sectionRef}
       id="how-it-works"
-      className="w-full border-y border-[#EFECE3] bg-[#F8F5EE] px-6 py-16 sm:px-10"
+      className="w-full border-y border-[#EFECE3] bg-[#F8F5EE] px-5 pt-6 pb-12 sm:px-10 md:py-16"
     >
       <div className="mx-auto max-w-[1200px]">
-        <div className="mb-10">
-          <h2 className="text-3xl font-bold tracking-tight text-[#111827] sm:text-4xl">
+        <div className="mb-8 md:mb-10">
+          <h2 className="mobile-hiw-heading font-bold tracking-tight text-[#111827] max-md:whitespace-nowrap md:text-4xl">
             From inbox to board in three steps.
           </h2>
         </div>
