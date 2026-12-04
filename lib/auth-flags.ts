@@ -1,1 +1,1 @@
-export const SIGN_IN_ENABLED = false;
+export const SIGN_IN_ENABLED = true;
