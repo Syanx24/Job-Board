@@ -122,6 +122,9 @@ export function KanbanBoard({
   const [isRangeOpen, setIsRangeOpen] = useState(false);
   const rangeDropdownRef = useRef<HTMLDivElement | null>(null);
   const [maxEmails, setMaxEmails] = useState<number>(MAX_AVAILABLE_EMAILS);
+  const [maxEmailsInput, setMaxEmailsInput] = useState<string>(
+    String(MAX_AVAILABLE_EMAILS)
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -628,21 +631,36 @@ export function KanbanBoard({
                 id="sync-max-emails"
                 aria-label={`Maximum emails per sync (up to ${MAX_AVAILABLE_EMAILS}; ${MAX_EMAILS_CAP - MAX_AVAILABLE_EMAILS} more locked)`}
                 type="number"
+                inputMode="numeric"
                 min={1}
                 max={MAX_AVAILABLE_EMAILS}
-                value={maxEmails}
+                value={maxEmailsInput}
                 disabled={isSyncing}
                 onChange={(e) => {
-                  const val = Number(e.target.value);
+                  const raw = e.target.value;
+                  const isMobile =
+                    window.matchMedia("(max-width: 767px)").matches;
+                  if (isMobile && raw === "") {
+                    setMaxEmailsInput("");
+                    return;
+                  }
+                  const val = Number(raw);
                   if (Number.isNaN(val)) {
+                    if (isMobile) return;
                     setMaxEmails(1);
+                    setMaxEmailsInput("1");
                   } else {
-                    setMaxEmails(
-                      Math.min(
-                        Math.max(Math.trunc(val), 1),
-                        MAX_AVAILABLE_EMAILS
-                      )
+                    const clamped = Math.min(
+                      Math.max(Math.trunc(val), 1),
+                      MAX_AVAILABLE_EMAILS
                     );
+                    setMaxEmails(clamped);
+                    setMaxEmailsInput(String(clamped));
+                  }
+                }}
+                onBlur={() => {
+                  if (maxEmailsInput === "") {
+                    setMaxEmailsInput(String(maxEmails));
                   }
                 }}
                 className="w-10 bg-transparent text-center text-xs font-medium text-[#111827] focus:outline-none disabled:opacity-50 max-md:w-12 max-md:rounded-md max-md:bg-[#FAF7F0]/80 max-md:py-0.5"
