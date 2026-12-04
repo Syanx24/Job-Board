@@ -102,10 +102,10 @@ export function LandingFooter() {
                 Board
               </button>
             )}
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/90 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 shadow-[0_0_10px_rgba(16,185,129,0.22)]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/90 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
               <span
                 aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.9)]"
+                className="animate-private-beta-dot h-1.5 w-1.5 rounded-full bg-emerald-500"
               />
               <span>Private beta</span>
             </span>

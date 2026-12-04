@@ -69,6 +69,7 @@ function useActiveSection(
   isAtTop: boolean
 ): SectionId | null {
   const [intersectingId, setIntersectingId] = useState<SectionId | null>(null);
+  const [atBottom, setAtBottom] = useState(false);
   const visibleMapRef = useRef<Map<SectionId, boolean>>(new Map());
 
   useEffect(() => {
@@ -102,10 +103,27 @@ function useActiveSection(
       observer.observe(el);
     }
 
-    return () => observer.disconnect();
+    const updateBottom = () => {
+      const isBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 24;
+      setAtBottom((prev) => (prev === isBottom ? prev : isBottom));
+    };
+
+    updateBottom();
+    window.addEventListener("scroll", updateBottom, { passive: true });
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", updateBottom);
+    };
   }, [sectionIds]);
 
-  return isAtTop ? null : intersectingId;
+  if (isAtTop) return null;
+  if (atBottom && sectionIds.includes(SECTION_IDS.faqs)) {
+    return SECTION_IDS.faqs;
+  }
+  return intersectingId;
 }
 
 function getScrollBehavior(): ScrollBehavior {
@@ -127,6 +145,7 @@ function scrollToSection(id: SectionId) {
 const SECTION_ID_LIST: readonly SectionId[] = [
   SECTION_IDS.howItWorks,
   SECTION_IDS.preview,
+  SECTION_IDS.faqs,
 ];
 
 const MOBILE_MENU_ANIMATION_MS = 230;
@@ -144,8 +163,49 @@ export function LandingNavbar() {
 
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const menuPanelRef = useRef<HTMLDivElement | null>(null);
+  const navItemRefs = useRef<Partial<Record<SectionId, HTMLAnchorElement | null>>>({});
+  const [indicator, setIndicator] = useState<{
+    left: number;
+    width: number;
+    visible: boolean;
+  }>({ left: 0, width: 0, visible: false });
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const rafId = requestAnimationFrame(() => {
+      if (!activeSection) {
+        setIndicator((prev) =>
+          prev.visible ? { ...prev, visible: false } : prev
+        );
+        return;
+      }
+      const el = navItemRefs.current[activeSection];
+      if (!el) return;
+      setIndicator({
+        left: el.offsetLeft,
+        width: el.offsetWidth,
+        visible: true,
+      });
+    });
+
+    const handleResize = () => {
+      if (!activeSection) return;
+      const el = navItemRefs.current[activeSection];
+      if (!el) return;
+      setIndicator({
+        left: el.offsetLeft,
+        width: el.offsetWidth,
+        visible: true,
+      });
+    };
+
+    window.addEventListener("resize", handleResize);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [activeSection]);
 
   const menuRendered = mobileMenuOpen || isClosing;
 
@@ -290,13 +350,16 @@ export function LandingNavbar() {
         <div className="flex items-center gap-3 md:gap-6">
           <nav
             aria-label="Main navigation"
-            className="hidden items-center gap-7 md:flex"
+            className="relative hidden items-center gap-7 md:flex"
           >
             {NAV_SECTIONS.map((item) => {
               const isActive = activeSection === item.id;
               return (
                 <a
                   key={item.id}
+                  ref={(el) => {
+                    navItemRefs.current[item.id] = el;
+                  }}
                   href={`#${item.id}`}
                   aria-current={isActive ? "location" : undefined}
                   onClick={(e) => {
@@ -304,11 +367,10 @@ export function LandingNavbar() {
                     scrollToSection(item.id);
                   }}
                   className={cn(
-                    "group relative rounded-sm py-1 text-sm font-medium transition-colors duration-150",
-                    "after:absolute after:right-0 after:bottom-0 after:left-0 after:h-[2px] after:origin-left after:rounded-full after:bg-[#111827] after:transition-transform after:duration-150",
+                    "relative rounded-sm py-1 text-sm font-medium transition-colors duration-150",
                     isActive
-                      ? "font-semibold text-[#111827] after:scale-x-100"
-                      : "text-[#4B5563] after:scale-x-0 hover:text-[#111827] hover:after:scale-x-100",
+                      ? "text-[#111827]"
+                      : "text-[#4B5563] hover:text-[#111827]",
                     FOCUS_RING_CLASS
                   )}
                 >
@@ -316,6 +378,18 @@ export function LandingNavbar() {
                 </a>
               );
             })}
+
+            <span
+              aria-hidden="true"
+              style={{
+                transform: `translate3d(${indicator.left}px, 0, 0)`,
+                width: `${indicator.width}px`,
+              }}
+              className={cn(
+                "pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-full bg-[#111827] transition-[transform,width,opacity] duration-250 ease-out motion-reduce:duration-0",
+                indicator.visible ? "opacity-100" : "opacity-0"
+              )}
+            />
 
             {SHOW_PRIVACY_LINK && (
               <Link

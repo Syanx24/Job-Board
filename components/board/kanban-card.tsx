@@ -22,6 +22,8 @@ interface KanbanCardProps {
   onManualMove?: (applicationId: string, toStatus: ApplicationStatus) => void;
   onDelete?: (applicationId: string) => Promise<void>;
   onEditStageDate?: (applicationId: string, stage: DatedStage) => void;
+  isMoveOpen?: boolean;
+  onOpenMoveMenu?: () => void;
   isOverlay?: boolean;
 }
 
@@ -42,6 +44,8 @@ export function KanbanCard({
   application,
   onDelete,
   onEditStageDate,
+  isMoveOpen = false,
+  onOpenMoveMenu,
   isOverlay = false,
 }: KanbanCardProps) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -50,7 +54,7 @@ export function KanbanCard({
     useDraggable({
       id: application.id,
       data: { status: application.status },
-      disabled: isOverlay || isDeleteOpen,
+      disabled: isOverlay || isDeleteOpen || isMoveOpen,
     });
 
   const style = transform
@@ -80,8 +84,10 @@ export function KanbanCard({
         ref={isOverlay ? undefined : setNodeRef}
         style={style}
         className={cn(
-          "group box-border flex w-full min-w-0 flex-col gap-2 rounded-2xl border bg-white px-3.5 py-3 shadow-2xs transition-all",
+          "group box-border flex w-full min-w-0 flex-col gap-2 rounded-2xl border bg-white px-3.5 py-3 shadow-2xs transition-all max-md:px-3 max-md:py-2.5",
           theme.cardBorder,
+          application.status === "needs_review" &&
+            "max-md:border max-md:ring-1 max-md:ring-amber-300/80 max-md:ring-inset",
           isDragging && "border-dashed opacity-30",
           isOverlay &&
             "scale-[1.02] rotate-1 shadow-xl ring-2 ring-[#1D4ED8]/25 motion-reduce:scale-100 motion-reduce:rotate-0"
@@ -89,7 +95,7 @@ export function KanbanCard({
       >
         <div className="min-w-0">
           <p
-            className="line-clamp-2 text-sm font-semibold leading-snug text-[#111827]"
+            className="line-clamp-2 text-sm font-semibold leading-snug text-[#111827] max-md:line-clamp-none max-md:truncate"
             title={application.company}
           >
             {application.company}
@@ -113,7 +119,7 @@ export function KanbanCard({
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => onEditStageDate?.(application.id, datedStage)}
                 className={cn(
-                  "inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-lg px-1.5 py-0.5 text-[10px] font-medium transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1 max-md:text-[9.5px]",
+                  "inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-lg px-1.5 py-0.5 text-[10px] font-medium transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1 max-md:h-5 max-md:text-[9.5px]",
                   dateChipStyle.pill
                 )}
               >
@@ -133,7 +139,7 @@ export function KanbanCard({
                 type="button"
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => onEditStageDate?.(application.id, datedStage)}
-                className="inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-lg border border-dashed border-[#D1D5DB] bg-[#FDFBF7] px-1.5 py-0.5 text-[10px] font-medium text-[#4B5563] transition-colors hover:border-[#9CA3AF] hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1 max-md:text-[9.5px]"
+                className="inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-lg border border-dashed border-[#D1D5DB] bg-[#FDFBF7] px-1.5 py-0.5 text-[10px] font-medium text-[#4B5563] transition-colors hover:border-[#9CA3AF] hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1 max-md:h-5 max-md:text-[9.5px]"
               >
                 <Calendar
                   className="h-2.5 w-2.5 shrink-0 text-[#6B7280]"
@@ -151,6 +157,8 @@ export function KanbanCard({
           updatedText={formatRelativeTime(application.updatedAt)}
           gmailHref={gmailHref}
           onRequestDelete={onDelete ? () => setIsDeleteOpen(true) : undefined}
+          isMoveOpen={isMoveOpen}
+          onOpenMoveMenu={onOpenMoveMenu}
           dragAttributes={attributes}
           dragListeners={listeners}
           isOverlay={isOverlay}

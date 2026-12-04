@@ -7,6 +7,8 @@ interface CardBottomRowProps {
   updatedText: string;
   gmailHref: string;
   onRequestDelete?: () => void;
+  isMoveOpen?: boolean;
+  onOpenMoveMenu?: () => void;
   dragAttributes?: DraggableAttributes;
   dragListeners?: DraggableSyntheticListeners;
   isOverlay?: boolean;
@@ -16,6 +18,8 @@ export function CardBottomRow({
   updatedText,
   gmailHref,
   onRequestDelete,
+  isMoveOpen = false,
+  onOpenMoveMenu,
   dragAttributes,
   dragListeners,
   isOverlay = false,
@@ -32,6 +36,8 @@ export function CardBottomRow({
       <CardIconGroup
         gmailHref={gmailHref}
         onRequestDelete={onRequestDelete}
+        isMoveOpen={isMoveOpen}
+        onOpenMoveMenu={onOpenMoveMenu}
         dragAttributes={dragAttributes}
         dragListeners={dragListeners}
         isOverlay={isOverlay}

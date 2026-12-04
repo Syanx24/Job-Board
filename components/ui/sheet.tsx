@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 interface SheetContextValue {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  titleId: string;
+  descriptionId: string;
 }
 
 const SheetContext = React.createContext<SheetContextValue | null>(null);
@@ -27,6 +29,8 @@ export interface SheetProps {
 }
 
 export function Sheet({ open, onOpenChange, children }: SheetProps) {
+  const baseId = React.useId();
+
   React.useEffect(() => {
     if (!open) return;
 
@@ -40,22 +44,36 @@ export function Sheet({ open, onOpenChange, children }: SheetProps) {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [open, onOpenChange]);
 
+  const value = React.useMemo<SheetContextValue>(
+    () => ({
+      open,
+      onOpenChange,
+      titleId: `${baseId}-title`,
+      descriptionId: `${baseId}-description`,
+    }),
+    [open, onOpenChange, baseId]
+  );
+
   return (
-    <SheetContext.Provider value={{ open, onOpenChange }}>
-      {children}
-    </SheetContext.Provider>
+    <SheetContext.Provider value={value}>{children}</SheetContext.Provider>
   );
 }
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+export interface SheetContentProps
+  extends React.HTMLAttributes<HTMLDivElement> {
+  side?: "right" | "bottom";
+}
+
 export function SheetContent({
+  side = "right",
   className,
   children,
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  const { open, onOpenChange } = useSheetContext();
+}: SheetContentProps) {
+  const { open, onOpenChange, titleId, descriptionId } = useSheetContext();
   const contentRef = React.useRef<HTMLDivElement | null>(null);
   const previousFocusRef = React.useRef<HTMLElement | null>(null);
 
@@ -69,7 +87,7 @@ export function SheetContent({
     const focusables = Array.from(
       contentEl.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
     );
-    focusables[0]?.focus();
+    focusables[0]?.focus({ preventScroll: true });
 
     const handleTabTrap = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
@@ -98,7 +116,7 @@ export function SheetContent({
     document.addEventListener("keydown", handleTabTrap);
     return () => {
       document.removeEventListener("keydown", handleTabTrap);
-      previousFocusRef.current?.focus();
+      previousFocusRef.current?.focus({ preventScroll: true });
     };
   }, [open]);
 
@@ -108,7 +126,10 @@ export function SheetContent({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#111827]/25 backdrop-blur-[2px]"
+      className={cn(
+        "fixed inset-0 z-50 flex bg-[#111827]/25 backdrop-blur-[2px]",
+        side === "bottom" ? "items-end justify-center" : "justify-end"
+      )}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           onOpenChange(false);
@@ -119,17 +140,28 @@ export function SheetContent({
         ref={contentRef}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
         className={cn(
-          "relative flex h-full w-72 max-w-[85vw] flex-col border-l border-[#EFECE3] bg-[#FDFBF7] p-6 shadow-2xl",
+          "relative flex flex-col border-[#EFECE3] bg-[#FDFBF7] shadow-2xl",
+          side === "bottom"
+            ? "animate-sheet-up max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border-t px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+            : "h-full w-72 max-w-[85vw] border-l p-6",
           className
         )}
         {...props}
       >
+        {side === "bottom" && (
+          <div
+            aria-hidden="true"
+            className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-[#D1D5DB]"
+          />
+        )}
         <button
           type="button"
           onClick={() => onOpenChange(false)}
-          aria-label="Close navigation menu"
-          className="absolute top-3.5 right-4 inline-flex h-11 w-11 items-center justify-center rounded-full text-[#4B5563] transition-colors hover:bg-[#FAF7F0] hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+          aria-label="Close"
+          className="absolute top-3.5 right-4 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-[#4B5563] transition-colors hover:bg-[#FAF7F0] hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -156,9 +188,25 @@ export function SheetTitle({
   className,
   ...props
 }: React.HTMLAttributes<HTMLHeadingElement>) {
+  const { titleId } = useSheetContext();
   return (
     <h2
+      id={titleId}
       className={cn("text-base font-bold text-[#111827]", className)}
+      {...props}
+    />
+  );
+}
+
+export function SheetDescription({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLParagraphElement>) {
+  const { descriptionId } = useSheetContext();
+  return (
+    <p
+      id={descriptionId}
+      className={cn("text-sm text-[#6B7280]", className)}
       {...props}
     />
   );

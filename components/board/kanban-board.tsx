@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import {
   DndContext,
@@ -19,16 +26,20 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Columns3,
   Inbox,
   Lock,
   RefreshCw,
+  Rows3,
 } from "lucide-react";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ApplicationWithConfidence } from "@/lib/db/queries";
 import { type DatedStage } from "@/lib/stageEventDate";
 import { APPLICATION_STATUSES, type ApplicationStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { KanbanCard } from "./kanban-card";
 import { KanbanColumn } from "./kanban-column";
+import { MoveStageSheet } from "./move-stage-sheet";
 import {
   StageDateDialog,
   type StageDateDialogMode,
@@ -64,6 +75,37 @@ const LOOKBACK_DAY_OPTIONS = [7, 14, 30, 60, 90, 180, 365] as const;
 const UNLOCKED_LOOKBACK_DAYS = new Set<number>([7]);
 const MAX_AVAILABLE_EMAILS = 10;
 const MAX_EMAILS_CAP = 50;
+const MOBILE_VIEW_STORAGE_KEY = "job-board.mobile-view";
+const MOBILE_VIEW_CHANGE_EVENT = "job-board-mobile-view-change";
+
+type MobileBoardView = "horizontal" | "vertical";
+
+function getMobileViewSnapshot(): MobileBoardView {
+  try {
+    const saved = window.localStorage.getItem(MOBILE_VIEW_STORAGE_KEY);
+    return saved === "vertical" ? "vertical" : "horizontal";
+  } catch {
+    return "horizontal";
+  }
+}
+
+function getMobileViewServerSnapshot(): MobileBoardView {
+  return "horizontal";
+}
+
+function subscribeMobileView(callback: () => void): () => void {
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === MOBILE_VIEW_STORAGE_KEY) {
+      callback();
+    }
+  };
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener(MOBILE_VIEW_CHANGE_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener(MOBILE_VIEW_CHANGE_EVENT, callback);
+  };
+}
 
 export function KanbanBoard({
   initialApplications = [],
@@ -83,8 +125,28 @@ export function KanbanBoard({
   const [isLoading, setIsLoading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [moveTargetId, setMoveTargetId] = useState<string | null>(null);
+  const [viewSwitchTick, setViewSwitchTick] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const mobileView = useSyncExternalStore(
+    subscribeMobileView,
+    getMobileViewSnapshot,
+    getMobileViewServerSnapshot
+  );
+
+  const handleMobileViewChange = useCallback((value: string) => {
+    const nextView: MobileBoardView =
+      value === "vertical" ? "vertical" : "horizontal";
+    try {
+      window.localStorage.setItem(MOBILE_VIEW_STORAGE_KEY, nextView);
+    } catch {
+      // Ignore storage failures in restricted browsing modes
+    }
+    setViewSwitchTick((prev) => prev + 1);
+    window.dispatchEvent(new Event(MOBILE_VIEW_CHANGE_EVENT));
+  }, []);
   const [dateDialogQueue, setDateDialogQueue] = useState<
     Array<{
       applicationId: string;
@@ -391,8 +453,25 @@ export function KanbanBoard({
     [applications, activeId]
   );
 
+  const moveTargetApplication = useMemo(
+    () => applications.find((a) => a.id === moveTargetId) ?? null,
+    [applications, moveTargetId]
+  );
+
+  const stageCounts = useMemo<Record<ApplicationStatus, number>>(
+    () => ({
+      applied: groupedByStatus.applied.length,
+      assessment: groupedByStatus.assessment.length,
+      interview: groupedByStatus.interview.length,
+      offer: groupedByStatus.offer.length,
+      rejected: groupedByStatus.rejected.length,
+      needs_review: groupedByStatus.needs_review.length,
+    }),
+    [groupedByStatus]
+  );
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-md:space-y-4">
       {!gmailConnected && (
         <div
           role="alert"
@@ -417,12 +496,12 @@ export function KanbanBoard({
         </div>
       )}
 
-      <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <div className="mb-1 flex items-center gap-2">
+      <div className="relative flex flex-col justify-between gap-2 md:flex-row md:items-end md:gap-4">
+        <div className="max-md:contents md:block">
+          <div className="mb-1 flex items-center gap-2 max-md:order-2 max-md:mb-0 max-md:justify-center">
             <span
               className={cn(
-                "h-2.5 w-2.5 rounded-full",
+                "h-2.5 w-2.5 shrink-0 rounded-full",
                 isSyncing
                   ? "animate-pulse bg-[#F59E0B]"
                   : gmailConnected
@@ -432,156 +511,205 @@ export function KanbanBoard({
             />
             <span
               suppressHydrationWarning
-              className="text-sm font-medium text-[#6B7280]"
+              className="text-sm font-medium text-[#6B7280] max-md:text-[15px] max-md:text-[#374151]"
             >
               {formatSyncTime(lastSyncedAt)}
               {isSyncing ? " • Syncing emails..." : ""}
             </span>
+            <button
+              type="button"
+              onClick={() => void refreshBoard()}
+              disabled={isLoading}
+              aria-label="Refresh board"
+              title="Refresh board"
+              className="hidden h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#4B5563] transition-colors hover:bg-[#FAF7F0] hover:text-[#111827] disabled:opacity-50"
+            >
+              <RefreshCw
+                className={cn("h-4 w-4", isLoading && "animate-spin")}
+                aria-hidden="true"
+              />
+            </button>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#111827] sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-[#111827] max-md:order-1 max-md:w-full max-md:text-center sm:text-3xl">
             Application Board
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div ref={rangeDropdownRef} className="relative">
-            <button
-              type="button"
-              id="sync-lookback-days"
-              aria-haspopup="listbox"
-              aria-expanded={isRangeOpen}
-              aria-label="Fetch emails from last N days"
-              disabled={isSyncing}
-              onClick={() => setIsRangeOpen((prev) => !prev)}
-              className="flex h-9 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 text-xs shadow-2xs transition-colors hover:bg-[#FAF7F0] focus-visible:outline-2 focus-visible:outline-[#1D4ED8] disabled:opacity-50"
-            >
-              <span className="font-medium text-[#6B7280]">Range</span>
-              <span className="font-medium text-[#111827]">
-                Last {lookbackDays} days
-              </span>
-              <ChevronDown
-                className={cn(
-                  "h-3.5 w-3.5 text-[#6B7280] transition-transform",
-                  isRangeOpen && "rotate-180"
-                )}
-                aria-hidden="true"
-              />
-            </button>
-
-            {isRangeOpen && (
-              <div
-                role="listbox"
-                aria-label="Email range options"
-                className="absolute right-0 top-full z-40 mt-1.5 w-44 rounded-2xl border border-[#EFECE3] bg-white p-1.5 shadow-[0_16px_40px_-12px_rgba(17,24,39,0.2)]"
+        <div className="max-md:contents md:flex md:flex-wrap md:items-center md:gap-2">
+          <div className="flex items-center gap-2 max-md:order-3 max-md:mt-2 max-md:flex-wrap max-md:justify-center">
+            <div ref={rangeDropdownRef} className="relative">
+              <button
+                type="button"
+                id="sync-lookback-days"
+                aria-haspopup="listbox"
+                aria-expanded={isRangeOpen}
+                aria-label="Fetch emails from last N days"
+                disabled={isSyncing}
+                onClick={() => setIsRangeOpen((prev) => !prev)}
+                className="flex h-9 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 text-xs shadow-2xs transition-colors hover:bg-[#FAF7F0] focus-visible:outline-2 focus-visible:outline-[#1D4ED8] disabled:opacity-50 max-md:h-10 max-md:px-3"
               >
-                {LOOKBACK_DAY_OPTIONS.map((days) => {
-                  const isUnlocked = UNLOCKED_LOOKBACK_DAYS.has(days);
-                  const isSelected = lookbackDays === days;
-                  return (
-                    <button
-                      key={days}
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      disabled={!isUnlocked}
-                      title={
-                        isUnlocked
-                          ? `Sync emails from last ${days} days`
-                          : "Locked for now"
-                      }
-                      onClick={() => {
-                        if (!isUnlocked) return;
-                        setLookbackDays(days);
-                        setIsRangeOpen(false);
-                      }}
-                      className={cn(
-                        "flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors",
-                        isUnlocked
-                          ? isSelected
-                            ? "bg-[#FAF7F0] font-semibold text-[#111827]"
-                            : "text-[#374151] hover:bg-[#FAF7F0]"
-                          : "cursor-not-allowed text-[#9CA3AF]"
-                      )}
-                    >
-                      <span>Last {days} days</span>
-                      {isUnlocked ? (
-                        isSelected && (
-                          <Check
-                            className="h-3.5 w-3.5 text-[#1D4ED8]"
+                <span className="font-medium text-[#6B7280]">Range</span>
+                <span className="font-medium text-[#111827]">
+                  Last {lookbackDays} days
+                </span>
+                <ChevronDown
+                  className={cn(
+                    "h-3.5 w-3.5 text-[#6B7280] transition-transform",
+                    isRangeOpen && "rotate-180"
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {isRangeOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Email range options"
+                  className="absolute right-0 top-full z-40 mt-1.5 w-44 rounded-2xl border border-[#EFECE3] bg-white p-1.5 shadow-[0_16px_40px_-12px_rgba(17,24,39,0.2)] max-md:left-0 max-md:right-auto"
+                >
+                  {LOOKBACK_DAY_OPTIONS.map((days) => {
+                    const isUnlocked = UNLOCKED_LOOKBACK_DAYS.has(days);
+                    const isSelected = lookbackDays === days;
+                    return (
+                      <button
+                        key={days}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        disabled={!isUnlocked}
+                        title={
+                          isUnlocked
+                            ? `Sync emails from last ${days} days`
+                            : "Locked for now"
+                        }
+                        onClick={() => {
+                          if (!isUnlocked) return;
+                          setLookbackDays(days);
+                          setIsRangeOpen(false);
+                        }}
+                        className={cn(
+                          "flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors",
+                          isUnlocked
+                            ? isSelected
+                              ? "bg-[#FAF7F0] font-semibold text-[#111827]"
+                              : "text-[#374151] hover:bg-[#FAF7F0]"
+                            : "cursor-not-allowed text-[#9CA3AF]"
+                        )}
+                      >
+                        <span>Last {days} days</span>
+                        {isUnlocked ? (
+                          isSelected && (
+                            <Check
+                              className="h-3.5 w-3.5 text-[#1D4ED8]"
+                              aria-hidden="true"
+                            />
+                          )
+                        ) : (
+                          <Lock
+                            className="h-3 w-3 shrink-0 text-[#9CA3AF]"
                             aria-hidden="true"
                           />
-                        )
-                      ) : (
-                        <Lock
-                          className="h-3 w-3 shrink-0 text-[#9CA3AF]"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
-          <div className="flex h-9 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 shadow-2xs">
-            <label
-              htmlFor="sync-max-emails"
-              className="text-xs font-medium text-[#6B7280]"
-            >
-              Max
-            </label>
-            <input
-              id="sync-max-emails"
-              aria-label={`Maximum emails per sync (up to ${MAX_AVAILABLE_EMAILS}; ${MAX_EMAILS_CAP - MAX_AVAILABLE_EMAILS} more locked)`}
-              type="number"
-              min={1}
-              max={MAX_AVAILABLE_EMAILS}
-              value={maxEmails}
-              disabled={isSyncing}
-              onChange={(e) => {
-                const val = Number(e.target.value);
-                if (Number.isNaN(val)) {
-                  setMaxEmails(1);
-                } else {
-                  setMaxEmails(
-                    Math.min(Math.max(Math.trunc(val), 1), MAX_AVAILABLE_EMAILS)
-                  );
-                }
-              }}
-              className="w-10 bg-transparent text-center text-xs font-medium text-[#111827] focus:outline-none disabled:opacity-50"
-            />
-            <span className="text-[11px] text-[#9CA3AF]">
-              / {MAX_AVAILABLE_EMAILS}
-            </span>
-            <span
-              title={`${MAX_EMAILS_CAP - MAX_AVAILABLE_EMAILS} more emails (up to ${MAX_EMAILS_CAP}) locked for now`}
-              className="inline-flex items-center gap-0.5 rounded-full bg-[#FAF7F0] px-1.5 py-0.5 text-[10px] font-medium text-[#9CA3AF]"
-            >
-              <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-              <span>{MAX_EMAILS_CAP}</span>
-            </span>
+            <div className="flex h-9 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 shadow-2xs max-md:h-10 max-md:px-3">
+              <label
+                htmlFor="sync-max-emails"
+                className="text-xs font-medium text-[#6B7280]"
+              >
+                Max
+              </label>
+              <input
+                id="sync-max-emails"
+                aria-label={`Maximum emails per sync (up to ${MAX_AVAILABLE_EMAILS}; ${MAX_EMAILS_CAP - MAX_AVAILABLE_EMAILS} more locked)`}
+                type="number"
+                min={1}
+                max={MAX_AVAILABLE_EMAILS}
+                value={maxEmails}
+                disabled={isSyncing}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (Number.isNaN(val)) {
+                    setMaxEmails(1);
+                  } else {
+                    setMaxEmails(
+                      Math.min(
+                        Math.max(Math.trunc(val), 1),
+                        MAX_AVAILABLE_EMAILS
+                      )
+                    );
+                  }
+                }}
+                className="w-10 bg-transparent text-center text-xs font-medium text-[#111827] focus:outline-none disabled:opacity-50 max-md:w-12 max-md:rounded-md max-md:bg-[#FAF7F0]/80 max-md:py-0.5"
+              />
+              <span className="text-[11px] text-[#9CA3AF]">
+                / {MAX_AVAILABLE_EMAILS}
+              </span>
+              <span
+                title={`${MAX_EMAILS_CAP - MAX_AVAILABLE_EMAILS} more emails (up to ${MAX_EMAILS_CAP}) locked for now`}
+                aria-label={`Up to ${MAX_EMAILS_CAP} emails locked`}
+                className="inline-flex items-center gap-0.5 rounded-full bg-[#FAF7F0] px-1.5 py-0.5 text-[10px] font-medium text-[#9CA3AF] max-md:border max-md:border-[#E5E7EB] max-md:px-2 max-md:text-[11px] max-md:text-[#6B7280]"
+              >
+                <Lock className="h-2.5 w-2.5 max-md:h-3 max-md:w-3" aria-hidden="true" />
+                <span>{MAX_EMAILS_CAP}</span>
+              </span>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={() => void refreshBoard()}
             disabled={isLoading}
-            className="inline-flex h-9 min-w-[78px] shrink-0 items-center justify-center rounded-full border border-[#E5E7EB] bg-white px-4 text-xs font-medium text-[#111827] shadow-2xs transition-colors hover:bg-[#FAF7F0] disabled:opacity-50"
+            className="hidden h-9 min-w-[78px] shrink-0 items-center justify-center rounded-full border border-[#E5E7EB] bg-white px-4 text-xs font-medium text-[#111827] shadow-2xs transition-colors hover:bg-[#FAF7F0] disabled:opacity-50 md:inline-flex"
           >
             Refresh
           </button>
-          <button
-            type="button"
-            onClick={() => void handleSync()}
-            disabled={isSyncing}
-            className="inline-flex h-9 min-w-[120px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#111827] px-4 text-xs font-medium text-white shadow-xs transition-all hover:bg-[#1D4ED8] hover:shadow-[0_4px_14px_rgba(29,78,216,0.28)] active:scale-[0.98] disabled:opacity-50"
-          >
-            <RefreshCw
-              className={isSyncing ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"}
-            />
-            {isSyncing ? "Syncing..." : "Sync Gmail"}
-          </button>
+
+          <div className="max-md:order-4 max-md:mt-1 max-md:flex max-md:items-center max-md:justify-center max-md:gap-3 md:contents">
+            {/* Mobile-only compact layout switch (< 768px) */}
+            <ToggleGroup
+              value={mobileView}
+              onValueChange={handleMobileViewChange}
+              aria-label="Board layout view"
+              className="h-10 p-1 md:hidden"
+            >
+              <ToggleGroupItem
+                value="horizontal"
+                aria-label="Horizontal board view"
+                indicatorClassName="border border-[#E5E7EB] bg-white shadow-2xs"
+                className="h-8 min-h-0 px-2.5 text-[11px] data-[state=on]:text-[#111827]"
+              >
+                <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Horizontal</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="vertical"
+                aria-label="Vertical board view"
+                indicatorClassName="border border-[#E5E7EB] bg-white shadow-2xs"
+                className="h-8 min-h-0 px-2.5 text-[11px] data-[state=on]:text-[#111827]"
+              >
+                <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Vertical</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
+
+            <button
+              type="button"
+              onClick={() => void handleSync()}
+              disabled={isSyncing}
+              className="inline-flex h-9 min-w-[120px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#111827] px-4 text-xs font-medium text-white shadow-xs transition-all hover:bg-[#1D4ED8] hover:shadow-[0_4px_14px_rgba(29,78,216,0.28)] active:scale-[0.98] disabled:opacity-50 max-md:h-10 max-md:min-w-0"
+            >
+              <RefreshCw
+                className={isSyncing ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"}
+              />
+              {isSyncing ? "Syncing..." : "Sync Gmail"}
+            </button>
+          </div>
         </div>
 
         <div
@@ -644,16 +772,34 @@ export function KanbanBoard({
             <div className="w-full rounded-3xl border border-[#EFECE3] bg-[#FAF7F0]/60 p-2.5">
               <div
                 className={cn(
-                  "w-full overflow-x-auto overscroll-x-contain p-1",
+                  "w-full p-1",
+                  mobileView === "vertical"
+                    ? "max-md:overflow-visible md:overflow-x-auto"
+                    : "overflow-x-auto overscroll-x-contain",
+                  mobileView === "horizontal" &&
+                    !activeId &&
+                    "max-md:snap-x max-md:snap-proximity",
                   activeId && "max-md:overscroll-none"
                 )}
               >
-                <div className="max-md:flex max-md:w-max max-md:gap-3 md:grid md:min-h-[460px] md:min-w-[1220px] md:grid-cols-6 md:gap-3.5">
+                <div
+                  key={viewSwitchTick > 0 ? `${mobileView}-${viewSwitchTick}` : "board"}
+                  className={cn(
+                    "md:grid md:min-h-[460px] md:min-w-[1220px] md:grid-cols-6 md:gap-3.5",
+                    viewSwitchTick > 0 && "max-md:animate-board-view-switch",
+                    mobileView === "vertical"
+                      ? "max-md:flex max-md:flex-col max-md:gap-5"
+                      : "max-md:flex max-md:w-max max-md:gap-3"
+                  )}
+                >
                   {APPLICATION_STATUSES.map((status) => (
                     <KanbanColumn
                       key={status}
                       status={status}
                       applications={groupedByStatus[status]}
+                      mobileView={mobileView}
+                      moveTargetId={moveTargetId}
+                      onOpenMoveMenu={(id) => setMoveTargetId(id)}
                       onManualMove={(id, to) => void handleMove(id, to)}
                       onDelete={handleDelete}
                       onEditStageDate={(applicationId, stage) =>
@@ -687,6 +833,21 @@ export function KanbanBoard({
           <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
           <span>{toastMessage}</span>
         </div>
+      )}
+
+      {moveTargetApplication && (
+        <MoveStageSheet
+          open={Boolean(moveTargetApplication)}
+          onOpenChange={(open) => {
+            if (!open) setMoveTargetId(null);
+          }}
+          company={moveTargetApplication.company}
+          currentStatus={moveTargetApplication.status}
+          stageCounts={stageCounts}
+          onSelectStage={(stage) =>
+            void handleMove(moveTargetApplication.id, stage)
+          }
+        />
       )}
 
       <StageDateDialog

@@ -12,6 +12,9 @@ import { KanbanCard } from "./kanban-card";
 interface KanbanColumnProps {
   status: ApplicationStatus;
   applications: ApplicationWithConfidence[];
+  mobileView?: "horizontal" | "vertical";
+  moveTargetId?: string | null;
+  onOpenMoveMenu?: (applicationId: string) => void;
   onManualMove: (applicationId: string, toStatus: ApplicationStatus) => void;
   onDelete: (applicationId: string) => Promise<void>;
   onEditStageDate: (applicationId: string, stage: DatedStage) => void;
@@ -20,6 +23,9 @@ interface KanbanColumnProps {
 export function KanbanColumn({
   status,
   applications,
+  mobileView = "horizontal",
+  moveTargetId = null,
+  onOpenMoveMenu,
   onManualMove,
   onDelete,
   onEditStageDate,
@@ -32,7 +38,10 @@ export function KanbanColumn({
       ref={setNodeRef}
       aria-label={`${STATUS_LABELS[status]} column`}
       className={cn(
-        "flex min-h-[440px] flex-col gap-2.5 rounded-2xl p-1.5 transition-all duration-300 max-md:w-[min(78vw,300px)] max-md:min-w-0 max-md:shrink-0",
+        "flex min-h-[440px] flex-col gap-2.5 rounded-2xl p-1.5 transition-all duration-300 max-md:min-w-0",
+        mobileView === "vertical"
+          ? "max-md:min-h-0 max-md:w-full"
+          : "max-md:w-[min(70vw,256px)] max-md:shrink-0 max-md:snap-start",
         isOver && "bg-blue-50/70 ring-2 ring-[#1D4ED8]/25 ring-inset"
       )}
     >
@@ -68,7 +77,12 @@ export function KanbanColumn({
       </div>
 
       {applications.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-[#E5E7EB] p-4 text-center">
+        <div
+          className={cn(
+            "flex flex-1 items-center justify-center rounded-2xl border border-dashed border-[#E5E7EB] p-4 text-center",
+            mobileView === "vertical" && "max-md:min-h-[72px] max-md:flex-none max-md:py-4"
+          )}
+        >
           <span className="text-xs text-[#9CA3AF]">
             {isOver ? "Drop card here" : "No applications"}
           </span>
@@ -78,6 +92,10 @@ export function KanbanColumn({
           <KanbanCard
             key={app.id}
             application={app}
+            isMoveOpen={moveTargetId === app.id}
+            onOpenMoveMenu={
+              onOpenMoveMenu ? () => onOpenMoveMenu(app.id) : undefined
+            }
             onManualMove={onManualMove}
             onDelete={onDelete}
             onEditStageDate={onEditStageDate}

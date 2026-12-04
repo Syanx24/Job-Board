@@ -37,7 +37,7 @@ export function SettingsClient({
 
   return (
     <div className="mx-auto w-full max-w-[720px] space-y-6">
-      <div className="space-y-3">
+      <div className="space-y-3 px-3">
         <Link
           href="/board"
           className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-[#4B5563] transition-colors hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FDFBF7]"

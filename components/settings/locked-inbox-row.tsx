@@ -33,21 +33,21 @@ export function LockedInboxRow() {
           type="button"
           aria-disabled="true"
           onClick={() => setOpen(true)}
-          className="w-full cursor-pointer rounded-xl border border-dashed border-[#D1D5DB] bg-[#FDFBF7]/75 px-4 py-3 text-left transition-colors hover:border-[#9CA3AF] hover:bg-[#F8F5EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+          className="w-full cursor-pointer rounded-xl border border-dashed border-[#D1D5DB] bg-[#FDFBF7]/75 px-4 py-3 text-left transition-colors hover:border-[#9CA3AF] hover:bg-[#F8F5EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 focus-visible:ring-offset-white max-md:border-[#E5E7EB] max-md:bg-[#FDFBF7]/40"
         >
           <div className="flex flex-wrap items-center gap-2">
             <Lock
               aria-hidden="true"
-              className="h-3.5 w-3.5 shrink-0 text-[#4B5563]"
+              className="h-3.5 w-3.5 shrink-0 text-[#4B5563] max-md:hidden"
             />
-            <span className="text-sm font-medium text-[#374151]">
+            <span className="text-sm font-medium text-[#374151] max-md:text-[#6B7280]">
               {ROW_LABEL}
             </span>
-            <Badge className="ml-auto border-[#E5E7EB] bg-[#F3F4F6] text-[#4B5563]">
+            <Badge className="ml-auto border-[#E5E7EB] bg-[#F3F4F6] text-[#4B5563] max-md:border-[#EFECE3] max-md:bg-[#F9FAFB] max-md:text-[#6B7280]">
               {COMING_SOON_BADGE}
             </Badge>
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-[#4B5563]">
+          <p className="mt-1 text-xs leading-relaxed text-[#4B5563] max-md:text-[#6B7280]">
             {ROW_DESCRIPTION}
           </p>
         </button>

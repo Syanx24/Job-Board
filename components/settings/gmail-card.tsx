@@ -32,7 +32,6 @@ const RECONNECT_LABEL = "Reconnect Gmail";
 const DISCONNECT_LABEL = "Disconnect Gmail";
 const NOT_SYNCED_YET_LABEL = "Not synced yet";
 
-const DISCONNECT_EXPLANATION = "Stops syncing. Your board stays as it is.";
 const PAUSED_RECONNECT_REASON =
   "Syncing is paused because Gmail access needs to be reconnected.";
 const PAUSED_NOT_CONNECTED_REASON =
@@ -54,12 +53,12 @@ const RELATIVE_TIME_UNITS: Array<{
   unit: Intl.RelativeTimeFormatUnit;
   seconds: number;
 }> = [
-  { unit: "year", seconds: 60 * 60 * 24 * 365 },
-  { unit: "month", seconds: 60 * 60 * 24 * 30 },
-  { unit: "day", seconds: 60 * 60 * 24 },
-  { unit: "hour", seconds: 60 * 60 },
-  { unit: "minute", seconds: 60 },
-];
+    { unit: "year", seconds: 60 * 60 * 24 * 365 },
+    { unit: "month", seconds: 60 * 60 * 24 * 30 },
+    { unit: "day", seconds: 60 * 60 * 24 },
+    { unit: "hour", seconds: 60 * 60 },
+    { unit: "minute", seconds: 60 },
+  ];
 
 function formatRelativeSynced(isoDate: string | null): string {
   if (!isoDate) return NOT_SYNCED_YET_LABEL;
@@ -346,9 +345,9 @@ export function GmailCard({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-5 max-md:space-y-4">
         {/* Sync timestamp + stats */}
-        <div className="space-y-1">
+        <div className="space-y-1 max-md:space-y-2">
           <div suppressHydrationWarning className="text-xs text-[#4B5563]">
             {exactSyncedDateTime ? (
               <Tooltip content={exactSyncedDateTime}>
@@ -366,9 +365,14 @@ export function GmailCard({
 
           {processedCount > 0 && (
             <p className="text-xs text-[#4B5563]">
-              {processedCount}{" "}
+              <span className="max-md:font-semibold max-md:text-[#111827]">
+                {processedCount}
+              </span>{" "}
               {processedCount === 1 ? "email" : "emails"} processed,{" "}
-              {needsReviewCount} waiting in {STATUS_LABELS.needs_review}
+              <span className="max-md:font-semibold max-md:text-[#111827]">
+                {needsReviewCount}
+              </span>{" "}
+              waiting in {STATUS_LABELS.needs_review}
             </p>
           )}
         </div>
@@ -376,11 +380,11 @@ export function GmailCard({
         {/* State-aware action buttons */}
         {gmailConnected ? (
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 max-md:flex-col max-md:items-stretch max-md:gap-2">
               <Button
                 onClick={() => void handleSyncNow()}
                 disabled={isSyncing || isUpdatingConnection}
-                className="h-10 min-w-[126px] bg-[#111827] px-4 text-white hover:bg-[#1F2937] focus-visible:outline-[#1D4ED8]"
+                className="h-10 min-w-[126px] bg-[#111827] px-4 text-white hover:bg-[#1F2937] focus-visible:outline-[#1D4ED8] max-md:h-11 max-md:w-full max-md:min-w-0"
               >
                 {isSyncing ? (
                   <>
@@ -398,26 +402,26 @@ export function GmailCard({
                 )}
               </Button>
 
-              <Button
-                variant="ghost"
-                onClick={() => void handleReconnectGmail()}
-                disabled={isUpdatingConnection || isSyncing}
-                className="h-10 px-4 text-[#4B5563] hover:bg-[#F8F5EE] hover:text-[#111827] focus-visible:outline-[#1D4ED8]"
-              >
-                {RECONNECT_LABEL}
-              </Button>
+              <div className="max-md:grid max-md:w-full max-md:grid-cols-2 max-md:gap-3 md:contents">
+                <Button
+                  variant="ghost"
+                  onClick={() => void handleReconnectGmail()}
+                  disabled={isUpdatingConnection || isSyncing}
+                  className="h-10 px-4 text-[#4B5563] hover:bg-[#F8F5EE] hover:text-[#111827] focus-visible:outline-[#1D4ED8] max-md:h-10 max-md:w-full max-md:border max-md:border-[#E5E7EB] max-md:bg-white max-md:px-3"
+                >
+                  {RECONNECT_LABEL}
+                </Button>
 
-              <Button
-                variant="outline"
-                onClick={() => void handleDisconnectGmail()}
-                disabled={isUpdatingConnection || isSyncing}
-                className="ml-auto h-10 border-[#E5E7EB] bg-white px-4 text-[#111827] hover:bg-[#FAF7F0] focus-visible:outline-[#1D4ED8]"
-              >
-                {DISCONNECT_LABEL}
-              </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => void handleDisconnectGmail()}
+                  disabled={isUpdatingConnection || isSyncing}
+                  className="ml-auto h-10 border-[#E5E7EB] bg-white px-4 text-[#111827] hover:bg-[#FAF7F0] focus-visible:outline-[#1D4ED8] max-md:ml-0 max-md:h-10 max-md:w-full max-md:border-red-300 max-md:bg-transparent max-md:px-3 max-md:text-red-600 max-md:hover:bg-red-50"
+                >
+                  {DISCONNECT_LABEL}
+                </Button>
+              </div>
             </div>
-
-            <p className="text-xs text-[#4B5563]">{DISCONNECT_EXPLANATION}</p>
           </div>
         ) : (
           <div className="space-y-2">
