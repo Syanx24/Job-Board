@@ -80,10 +80,11 @@ export function KanbanCard({
         ref={isOverlay ? undefined : setNodeRef}
         style={style}
         className={cn(
-          "group flex flex-col gap-2 rounded-2xl border bg-white px-3.5 py-3 shadow-2xs transition-all",
+          "group box-border flex w-full min-w-0 flex-col gap-2 rounded-2xl border bg-white px-3.5 py-3 shadow-2xs transition-all",
           theme.cardBorder,
           isDragging && "border-dashed opacity-30",
-          isOverlay && "rotate-1 shadow-xl ring-2 ring-[#1D4ED8]/20"
+          isOverlay &&
+            "scale-[1.02] rotate-1 shadow-xl ring-2 ring-[#1D4ED8]/25 motion-reduce:scale-100 motion-reduce:rotate-0"
         )}
       >
         <div className="min-w-0">
@@ -105,14 +106,14 @@ export function KanbanCard({
         </div>
 
         {datedStage && dateChipStyle && (
-          <div>
+          <div className="min-w-0">
             {formattedStageDate ? (
               <button
                 type="button"
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => onEditStageDate?.(application.id, datedStage)}
                 className={cn(
-                  "inline-flex max-w-full cursor-pointer items-center gap-1 rounded-lg px-1.5 py-0.5 text-[10px] font-medium transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1",
+                  "inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-lg px-1.5 py-0.5 text-[10px] font-medium transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1 max-md:text-[9.5px]",
                   dateChipStyle.pill
                 )}
               >
@@ -120,7 +121,10 @@ export function KanbanCard({
                   className={cn("h-2.5 w-2.5 shrink-0", dateChipStyle.icon)}
                   aria-hidden="true"
                 />
-                <span suppressHydrationWarning className="whitespace-nowrap">
+                <span
+                  suppressHydrationWarning
+                  className="min-w-0 truncate md:whitespace-nowrap"
+                >
                   {stageLabel}: {formattedStageDate}
                 </span>
               </button>
@@ -129,13 +133,13 @@ export function KanbanCard({
                 type="button"
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => onEditStageDate?.(application.id, datedStage)}
-                className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-lg border border-dashed border-[#D1D5DB] bg-[#FDFBF7] px-1.5 py-0.5 text-[10px] font-medium text-[#4B5563] transition-colors hover:border-[#9CA3AF] hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1"
+                className="inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-lg border border-dashed border-[#D1D5DB] bg-[#FDFBF7] px-1.5 py-0.5 text-[10px] font-medium text-[#4B5563] transition-colors hover:border-[#9CA3AF] hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1 max-md:text-[9.5px]"
               >
                 <Calendar
                   className="h-2.5 w-2.5 shrink-0 text-[#6B7280]"
                   aria-hidden="true"
                 />
-                <span className="whitespace-nowrap">
+                <span className="min-w-0 truncate md:whitespace-nowrap">
                   {stageLabel} · Add date
                 </span>
               </button>

@@ -32,23 +32,23 @@ export function KanbanColumn({
       ref={setNodeRef}
       aria-label={`${STATUS_LABELS[status]} column`}
       className={cn(
-        "flex min-h-[440px] flex-col gap-2.5 rounded-2xl p-1.5 transition-all duration-300",
+        "flex min-h-[440px] flex-col gap-2.5 rounded-2xl p-1.5 transition-all duration-300 max-md:w-[min(78vw,300px)] max-md:min-w-0 max-md:shrink-0",
         isOver && "bg-blue-50/70 ring-2 ring-[#1D4ED8]/25 ring-inset"
       )}
     >
       <div
         className={cn(
-          "flex items-center gap-2 border-b-2 px-2 pb-2",
+          "flex min-w-0 items-center gap-2 border-b-2 px-2 pb-2 max-md:gap-1.5 max-md:px-1.5",
           theme.border
         )}
       >
         <span className={cn("h-2 w-2 shrink-0 rounded-full", theme.dot)} />
-        <span className="whitespace-nowrap text-sm font-bold tracking-[0.025em] text-[#111827]">
+        <span className="whitespace-nowrap text-sm font-bold tracking-[0.025em] text-[#111827] max-md:text-[13px]">
           {STATUS_LABELS[status]}
         </span>
         <span
           className={cn(
-            "flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 font-mono text-[11px] font-bold",
+            "flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 font-mono text-[11px] font-bold",
             theme.countBg
           )}
         >
@@ -56,7 +56,7 @@ export function KanbanColumn({
         </span>
         {status === "needs_review" && (
           <div
-            className="group/col-help relative ml-auto flex cursor-help items-center"
+            className="group/col-help relative ml-auto flex shrink-0 cursor-help items-center"
             aria-label="AI wasn't sure. Drag each card to the right stage."
           >
             <HelpCircle className="h-3.5 w-3.5 text-amber-600 transition-colors hover:text-amber-700" />

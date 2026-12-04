@@ -6,7 +6,8 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
   useSensor,
   useSensors,
@@ -120,7 +121,7 @@ export function KanbanBoard({
   useEffect(() => {
     if (!isRangeOpen) return;
 
-    const handleOutsideClick = (event: MouseEvent) => {
+    const handleOutsideClick = (event: PointerEvent) => {
       if (
         rangeDropdownRef.current &&
         !rangeDropdownRef.current.contains(event.target as Node)
@@ -135,20 +136,33 @@ export function KanbanBoard({
       }
     };
 
-    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("pointerdown", handleOutsideClick);
     document.addEventListener("keydown", handleEscape);
     return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("pointerdown", handleOutsideClick);
       document.removeEventListener("keydown", handleEscape);
     };
   }, [isRangeOpen]);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
+    useSensor(MouseSensor, {
       activationConstraint: { distance: 6 },
+    }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 180, tolerance: 6 },
     }),
     useSensor(KeyboardSensor)
   );
+
+  // Prevent page scroll-chaining / pull-to-refresh only during an active drag
+  useEffect(() => {
+    if (!activeId) return;
+    const prevOverscroll = document.body.style.overscrollBehavior;
+    document.body.style.overscrollBehavior = "none";
+    return () => {
+      document.body.style.overscrollBehavior = prevOverscroll;
+    };
+  }, [activeId]);
 
   const refreshBoard = useCallback(async () => {
     setIsLoading(true);
@@ -622,12 +636,19 @@ export function KanbanBoard({
             id="kanban-board-dnd"
             sensors={sensors}
             collisionDetection={closestCorners}
+            autoScroll={{ threshold: { x: 0.15, y: 0.15 }, acceleration: 10 }}
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
+            onDragCancel={() => setActiveId(null)}
           >
             <div className="w-full rounded-3xl border border-[#EFECE3] bg-[#FAF7F0]/60 p-2.5">
-              <div className="w-full overflow-x-auto p-1">
-                <div className="grid min-h-[460px] min-w-[1220px] grid-cols-6 gap-3.5">
+              <div
+                className={cn(
+                  "w-full overflow-x-auto overscroll-x-contain p-1",
+                  activeId && "max-md:overscroll-none"
+                )}
+              >
+                <div className="max-md:flex max-md:w-max max-md:gap-3 md:grid md:min-h-[460px] md:min-w-[1220px] md:grid-cols-6 md:gap-3.5">
                   {APPLICATION_STATUSES.map((status) => (
                     <KanbanColumn
                       key={status}

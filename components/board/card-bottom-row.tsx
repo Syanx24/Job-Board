@@ -24,7 +24,7 @@ export function CardBottomRow({
     <div className="flex min-w-0 items-center justify-between gap-1.5 pt-0.5">
       <span
         suppressHydrationWarning
-        className="whitespace-nowrap text-[11px] text-[#9CA3AF]"
+        className="min-w-0 truncate text-[11px] text-[#9CA3AF] md:whitespace-nowrap"
       >
         Updated {updatedText}
       </span>
