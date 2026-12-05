@@ -3,19 +3,21 @@ import { env } from "../env";
 import type { ParsedEmail } from "../gmail/parseEmail";
 import { logger } from "../logger";
 import {
+  buildClassificationSystemPrompt,
   buildClassificationUserPrompt,
-  CLASSIFICATION_SYSTEM_PROMPT,
 } from "./prompt";
 import {
   emailClassificationSchema,
+  studentEmailClassificationSchema,
   type EmailClassification,
+  type StudentEmailClassification,
 } from "./schema";
 
 export const FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const LLM_TIMEOUT_MS = 15_000;
 
 export type ClassifyResult =
-  | { ok: true; data: EmailClassification }
+  | { ok: true; data: EmailClassification | StudentEmailClassification }
   | { ok: false; error: string; transient?: boolean };
 
 const globalForGemini = globalThis as unknown as {
@@ -43,11 +45,17 @@ function stripJsonFences(text: string): string {
   return trimmed;
 }
 
-function parseClassificationResponse(rawText: string): ClassifyResult {
+function parseClassificationResponse(
+  rawText: string,
+  isStudent = false
+): ClassifyResult {
   try {
     const cleaned = stripJsonFences(rawText);
     const json: unknown = JSON.parse(cleaned);
-    const parsed = emailClassificationSchema.safeParse(json);
+    const schema = isStudent
+      ? studentEmailClassificationSchema
+      : emailClassificationSchema;
+    const parsed = schema.safeParse(json);
 
     if (!parsed.success) {
       return {
@@ -85,14 +93,15 @@ function isTransientError(message: string): boolean {
 async function callClassifierOnce(
   client: GoogleGenAI,
   model: string,
-  userPrompt: string
+  userPrompt: string,
+  systemInstruction: string
 ): Promise<string> {
   // Never pass tools to the LLM — classification only.
   const response = await client.models.generateContent({
     model,
     contents: userPrompt,
     config: {
-      systemInstruction: CLASSIFICATION_SYSTEM_PROMPT,
+      systemInstruction,
       responseMimeType: "application/json",
       temperature: 0,
       maxOutputTokens: 512,
@@ -111,9 +120,12 @@ async function callClassifierOnce(
 export async function classifyEmail(
   email: ParsedEmail,
   client: GoogleGenAI = getGeminiClient(),
-  userTimezone: string = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+  userTimezone: string = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+  options: { isStudent?: boolean } = {}
 ): Promise<ClassifyResult> {
-  const userPrompt = buildClassificationUserPrompt(email, userTimezone);
+  const isStudent = options.isStudent === true;
+  const systemInstruction = buildClassificationSystemPrompt(isStudent);
+  const userPrompt = buildClassificationUserPrompt(email, userTimezone, isStudent);
 
   let lastError = "Unknown classification error";
   let lastTransient = false;
@@ -121,8 +133,13 @@ export async function classifyEmail(
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const rawText = await callClassifierOnce(client, model, userPrompt);
-      const parsed = parseClassificationResponse(rawText);
+      const rawText = await callClassifierOnce(
+        client,
+        model,
+        userPrompt,
+        systemInstruction
+      );
+      const parsed = parseClassificationResponse(rawText, isStudent);
       if (parsed.ok) {
         return parsed;
       }

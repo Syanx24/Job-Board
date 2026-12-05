@@ -15,12 +15,22 @@ interface ExpectedDate {
 interface LabeledEmailEntry {
   id: string;
   description: string;
+  studentMode?: boolean;
   email: ParsedEmail;
   expected: {
     is_job_related: boolean;
+    email_kind?: "application_update" | "campus_opportunity" | "not_job_related";
     company: string | null;
     role: string | null;
-    status: "applied" | "assessment" | "interview" | "offer" | "rejected" | null;
+    status:
+      | "campus_drive"
+      | "applied"
+      | "assessment"
+      | "interview"
+      | "offer"
+      | "rejected"
+      | null;
+    lowConfidence?: boolean;
     date?: ExpectedDate;
   };
 }
@@ -61,19 +71,33 @@ describe.skipIf(!runEval)("LLM classifier evaluation (Gemini)", () => {
       let dateExactCorrect = 0;
       let noDateTotal = 0;
       let falseDates = 0;
+      let studentKindTotal = 0;
+      let studentKindCorrect = 0;
+      let studentNoDateTotal = 0;
+      let studentFalseDates = 0;
       const wrongPredictions: WrongPrediction[] = [];
 
       for (const entry of entries) {
-        const res = await classifyEmail(entry.email, client, "UTC");
+        const isStudentEntry = entry.studentMode === true;
+        const res = await classifyEmail(entry.email, client, "UTC", {
+          isStudent: isStudentEntry,
+        });
 
         if (!res.ok) {
-          if (entry.expected.is_job_related) {
-            fn += 1;
-            statusTotal += 1;
-          }
-          if (entry.expected.date) {
-            dateTotal += 1;
-            if (!entry.expected.date.hasDate) noDateTotal += 1;
+          if (isStudentEntry) {
+            if (entry.expected.email_kind) studentKindTotal += 1;
+            if (entry.expected.date && !entry.expected.date.hasDate) {
+              studentNoDateTotal += 1;
+            }
+          } else {
+            if (entry.expected.is_job_related) {
+              fn += 1;
+              statusTotal += 1;
+            }
+            if (entry.expected.date) {
+              dateTotal += 1;
+              if (!entry.expected.date.hasDate) noDateTotal += 1;
+            }
           }
           wrongPredictions.push({
             id: entry.id,
@@ -92,6 +116,34 @@ describe.skipIf(!runEval)("LLM classifier evaluation (Gemini)", () => {
         }
 
         const pred = res.data;
+        const resolved = resolveEventDate({
+          date_phrase: pred.date_phrase,
+          time_phrase: pred.time_phrase,
+          timezone_phrase: pred.timezone_phrase,
+          date_kind: pred.date_kind,
+          emailSentDate: entry.email.date,
+          userTimezone: "UTC",
+        });
+
+        if (isStudentEntry) {
+          if (entry.expected.email_kind) {
+            studentKindTotal += 1;
+            const predictedKind =
+              pred.email_kind ??
+              (pred.is_job_related ? "application_update" : "not_job_related");
+            if (predictedKind === entry.expected.email_kind) {
+              studentKindCorrect += 1;
+            }
+          }
+          if (entry.expected.date && !entry.expected.date.hasDate) {
+            studentNoDateTotal += 1;
+            if (resolved.hasDate) {
+              studentFalseDates += 1;
+            }
+          }
+          continue;
+        }
+
         if (entry.expected.is_job_related && pred.is_job_related) tp += 1;
         if (!entry.expected.is_job_related && pred.is_job_related) fp += 1;
         if (entry.expected.is_job_related && !pred.is_job_related) fn += 1;
@@ -105,15 +157,6 @@ describe.skipIf(!runEval)("LLM classifier evaluation (Gemini)", () => {
             isWrong = true;
           }
         }
-
-        const resolved = resolveEventDate({
-          date_phrase: pred.date_phrase,
-          time_phrase: pred.time_phrase,
-          timezone_phrase: pred.timezone_phrase,
-          date_kind: pred.date_kind,
-          emailSentDate: entry.email.date,
-          userTimezone: "UTC",
-        });
 
         let expectedDateSummary = "n/a";
         const predictedDateSummary = resolved.hasDate
@@ -166,8 +209,12 @@ describe.skipIf(!runEval)("LLM classifier evaluation (Gemini)", () => {
       const statusAccuracy = statusTotal > 0 ? statusCorrect / statusTotal : 0;
       const dateAccuracy = dateTotal > 0 ? dateExactCorrect / dateTotal : 0;
       const falseDateRate = noDateTotal > 0 ? falseDates / noDateTotal : 0;
+      const studentKindAccuracy =
+        studentKindTotal > 0 ? studentKindCorrect / studentKindTotal : 0;
+      const studentFalseDateRate =
+        studentNoDateTotal > 0 ? studentFalseDates / studentNoDateTotal : 0;
 
-      console.log("\n=== Gemini Classifier Evaluation Summary ===");
+      console.log("\n=== Gemini Classifier Evaluation Summary (Non-Student) ===");
       console.log(`Total samples:            ${entries.length}`);
       console.log(`is_job_related Precision: ${(precision * 100).toFixed(1)}%`);
       console.log(`is_job_related Recall:    ${(recall * 100).toFixed(1)}%`);
@@ -179,6 +226,13 @@ describe.skipIf(!runEval)("LLM classifier evaluation (Gemini)", () => {
       );
       console.log(
         `False Date Rate:          ${(falseDateRate * 100).toFixed(1)}% (${falseDates}/${noDateTotal})`
+      );
+      console.log("\n=== Student Fixtures Summary ===");
+      console.log(
+        `email_kind Accuracy:      ${(studentKindAccuracy * 100).toFixed(1)}% (${studentKindCorrect}/${studentKindTotal})`
+      );
+      console.log(
+        `Student False Date Rate:  ${(studentFalseDateRate * 100).toFixed(1)}% (${studentFalseDates}/${studentNoDateTotal})`
       );
 
       if (wrongPredictions.length > 0) {

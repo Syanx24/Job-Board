@@ -1,4 +1,5 @@
 export const APPLICATION_STATUSES = [
+  "campus_drive",
   "applied",
   "assessment",
   "interview",
@@ -10,6 +11,7 @@ export const APPLICATION_STATUSES = [
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
+  campus_drive: "Campus Drives",
   applied: "Applied",
   assessment: "Assessment",
   interview: "Interview",
@@ -19,10 +21,11 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
 };
 
 const FORWARD_ORDER: Partial<Record<ApplicationStatus, number>> = {
-  applied: 0,
-  assessment: 1,
-  interview: 2,
-  offer: 3,
+  campus_drive: 0,
+  applied: 1,
+  assessment: 2,
+  interview: 3,
+  offer: 4,
 };
 
 /**
@@ -33,7 +36,7 @@ const FORWARD_ORDER: Partial<Record<ApplicationStatus, number>> = {
  * - Automated changes (`isManual === false`):
  *   - No-op transitions (`from === to`) are disallowed.
  *   - `rejected` is allowed from any other state.
- *   - `applied < assessment < interview < offer` is strictly forward-only.
+ *   - `campus_drive < applied < assessment < interview < offer` is strictly forward-only.
  *   - Transitions out of `rejected` or involving `needs_review` require manual action.
  */
 export function canMove(

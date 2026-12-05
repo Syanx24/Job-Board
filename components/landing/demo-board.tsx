@@ -36,6 +36,10 @@ import {
   STATUS_LABELS,
   type ApplicationStatus,
 } from "@/lib/status";
+
+const DEMO_STATUSES: readonly ApplicationStatus[] = APPLICATION_STATUSES.filter(
+  (status) => status !== "campus_drive"
+);
 import { BOARD_COLUMN_STYLES as COLUMN_STYLES } from "@/components/board/board-theme";
 import { cn } from "@/lib/utils";
 
@@ -442,6 +446,7 @@ export function DemoBoard() {
 
   const grouped = useMemo(() => {
     const map: Record<ApplicationStatus, DemoCard[]> = {
+      campus_drive: [],
       applied: [],
       assessment: [],
       interview: [],
@@ -470,7 +475,7 @@ export function DemoBoard() {
     if (!over) return;
 
     const toStatus = String(over.id) as ApplicationStatus;
-    if (!APPLICATION_STATUSES.includes(toStatus)) return;
+    if (!DEMO_STATUSES.includes(toStatus)) return;
 
     const id = String(active.id);
     const current = cards.find((c) => c.id === id);
@@ -803,7 +808,7 @@ export function DemoBoard() {
                 ref={gridRef}
                 className="relative grid min-h-[520px] min-w-[1040px] grid-cols-6 gap-3.5 max-md:min-w-[1230px]"
               >
-              {APPLICATION_STATUSES.map((status) => (
+              {DEMO_STATUSES.map((status) => (
                 <DroppableDemoColumn
                   key={status}
                   status={status}

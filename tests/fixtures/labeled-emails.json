@@ -369,5 +369,149 @@
       "status": "applied",
       "date": { "hasDate": false }
     }
+  },
+  {
+    "id": "student-drive-announcement-18",
+    "description": "Student TP cell recruitment drive announcement with || separators, deadline stated twice, no role",
+    "studentMode": true,
+    "email": {
+      "messageId": "eval-msg-18",
+      "threadId": "eval-thread-18",
+      "sender": "Training and Placement Cell <tp-cell@example-college.edu.in> via googlegroups.com",
+      "subject": "APPLY IMMEDIATELY || ExampleSoft Technologies - Recruitment Drive - 2027 Batch || Submit by 30th November 2026 (Monday)",
+      "date": "2026-11-25T09:00:00Z",
+      "body": "Dear Students,\n\nExampleSoft Technologies is conducting a campus recruitment drive for the 2027 Batch. Eligible unplaced students only may apply.\n\nPlease see the attached JD for role details. Last date to apply is 30th November 2026.\nRegistration Link: https://forms.example.com/examplesoft-2027\n\nRegards,\nTraining & Placement Cell",
+      "snippet": "Dear Students, ExampleSoft Technologies is conducting a campus recruitment drive for the 2027 Batch."
+    },
+    "expected": {
+      "is_job_related": true,
+      "email_kind": "campus_opportunity",
+      "company": "ExampleSoft Technologies",
+      "role": null,
+      "status": "campus_drive",
+      "date": {
+        "hasDate": true,
+        "eventAtIso": "2026-11-30T00:00:00.000Z",
+        "hasTime": false,
+        "kind": "deadline"
+      }
+    }
+  },
+  {
+    "id": "student-drive-reminder-19",
+    "description": "Student TP cell reminder for the same recruitment drive",
+    "studentMode": true,
+    "email": {
+      "messageId": "eval-msg-19",
+      "threadId": "eval-thread-19",
+      "sender": "Training and Placement Cell <tp-cell@example-college.edu.in>",
+      "subject": "REMINDER || ExampleSoft Technologies - Recruitment Drive || Last date 30th November 2026",
+      "date": "2026-11-28T10:00:00Z",
+      "body": "Dear Students,\n\nThis is a final reminder for the ExampleSoft Technologies campus recruitment drive. Register by 30th November 2026.\n\nTraining & Placement Cell",
+      "snippet": "Final reminder for ExampleSoft Technologies campus recruitment drive. Register by 30th November 2026."
+    },
+    "expected": {
+      "is_job_related": true,
+      "email_kind": "campus_opportunity",
+      "company": "ExampleSoft Technologies",
+      "role": null,
+      "status": "campus_drive",
+      "date": {
+        "hasDate": true,
+        "eventAtIso": "2026-11-30T00:00:00.000Z",
+        "hasTime": false,
+        "kind": "deadline"
+      }
+    }
+  },
+  {
+    "id": "student-shortlist-many-20",
+    "description": "Student shortlist email listing many students -> low confidence, no names",
+    "studentMode": true,
+    "email": {
+      "messageId": "eval-msg-20",
+      "threadId": "eval-thread-20",
+      "sender": "Placement Office <placement@example-college.ac.in>",
+      "subject": "Shortlisted Students for Technical Test || Pinewood Systems",
+      "date": "2026-12-01T11:00:00Z",
+      "body": "Dear Students,\n\nThe following students are shortlisted for the Pinewood Systems online test: 1. Student Alpha (2027001), 2. Student Beta (2027002), 3. Student Gamma (2027003).\n\nTraining & Placement Cell",
+      "snippet": "The following students are shortlisted for the Pinewood Systems online test."
+    },
+    "expected": {
+      "is_job_related": true,
+      "email_kind": "campus_opportunity",
+      "company": "Pinewood Systems",
+      "role": null,
+      "status": "assessment",
+      "lowConfidence": true,
+      "date": { "hasDate": false }
+    }
+  },
+  {
+    "id": "student-multi-company-21",
+    "description": "Student email announcing several companies at once -> low confidence or not_job_related",
+    "studentMode": true,
+    "email": {
+      "messageId": "eval-msg-21",
+      "threadId": "eval-thread-21",
+      "sender": "Placement Cell <tp-cell@example-college.edu.in>",
+      "subject": "Upcoming Drives This Week: Redrock Tech, Blueleaf Labs, and Clearview Systems",
+      "date": "2026-12-01T08:00:00Z",
+      "body": "Dear Students,\n\nThree companies are visiting next week: Redrock Tech, Blueleaf Labs, and Clearview Systems. Individual registration links will be shared separately.\n\nTraining & Placement Cell",
+      "snippet": "Three companies are visiting next week: Redrock Tech, Blueleaf Labs, and Clearview Systems."
+    },
+    "expected": {
+      "is_job_related": true,
+      "email_kind": "campus_opportunity",
+      "company": null,
+      "role": null,
+      "status": "campus_drive",
+      "lowConfidence": true,
+      "date": { "hasDate": false }
+    }
+  },
+  {
+    "id": "student-workshop-notice-22",
+    "description": "Student training/workshop notice -> not_job_related",
+    "studentMode": true,
+    "email": {
+      "messageId": "eval-msg-22",
+      "threadId": "eval-thread-22",
+      "sender": "Training Cell <training@example-college.edu.in>",
+      "subject": "Mandatory Resume Building Workshop for 2027 Batch",
+      "date": "2026-11-26T09:00:00Z",
+      "body": "Dear Students,\n\nAttend the resume building and mock aptitude workshop on November 29, 2026 in Auditorium B.\n\nTraining Cell",
+      "snippet": "Attend the resume building and mock aptitude workshop on November 29, 2026."
+    },
+    "expected": {
+      "is_job_related": false,
+      "email_kind": "not_job_related",
+      "company": null,
+      "role": null,
+      "status": null,
+      "date": { "hasDate": false }
+    }
+  },
+  {
+    "id": "student-newsletter-23",
+    "description": "Student career newsletter -> not_job_related",
+    "studentMode": true,
+    "email": {
+      "messageId": "eval-msg-23",
+      "threadId": "eval-thread-23",
+      "sender": "Campus Digest <digest@example-college.edu.in>",
+      "subject": "Weekly Career & Exam Circular - Issue 14",
+      "date": "2026-11-27T08:00:00Z",
+      "body": "Dear Students,\n\nHere is your weekly digest covering semester exam fee deadlines and library hours.\n\nRegards,\nStudent Affairs",
+      "snippet": "Weekly digest covering semester exam fee deadlines and library hours."
+    },
+    "expected": {
+      "is_job_related": false,
+      "email_kind": "not_job_related",
+      "company": null,
+      "role": null,
+      "status": null,
+      "date": { "hasDate": false }
+    }
   }
 ]

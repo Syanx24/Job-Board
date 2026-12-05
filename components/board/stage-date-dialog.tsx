@@ -22,6 +22,7 @@ import { StageDatePicker } from "@/components/board/stage-date-picker";
 import { StageTimePicker } from "@/components/board/stage-time-picker";
 
 const DIALOG_TITLES: Record<DatedStage, string> = {
+  campus_drive: "What is the deadline?",
   assessment: "When is the assessment?",
   interview: "When is the interview?",
 };

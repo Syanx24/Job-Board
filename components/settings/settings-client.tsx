@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { AccountCard } from "@/components/settings/account-card";
 import { DangerZone } from "@/components/settings/danger-zone";
 import type { SettingsToast } from "@/components/settings/delete-dialog";
 import { GmailCard } from "@/components/settings/gmail-card";
+import { StudentCard } from "@/components/settings/student-card";
 
 const BACK_TO_BOARD_LABEL = "Back to board";
 const SETTINGS_TITLE = "Settings";
@@ -21,6 +22,7 @@ interface SettingsClientProps {
   hasPreviouslyConnected: boolean;
   processedCount: number;
   needsReviewCount: number;
+  initialIsStudent: boolean;
 }
 
 export function SettingsClient({
@@ -32,8 +34,15 @@ export function SettingsClient({
   hasPreviouslyConnected,
   processedCount,
   needsReviewCount,
+  initialIsStudent,
 }: SettingsClientProps) {
   const [toast, setToast] = useState<SettingsToast | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   return (
     <div className="mx-auto w-full max-w-[720px] space-y-6">
@@ -75,6 +84,8 @@ export function SettingsClient({
       </div>
 
       <AccountCard name={accountName} primaryEmail={primaryEmail} />
+
+      <StudentCard initialIsStudent={initialIsStudent} onToast={setToast} />
 
       <GmailCard
         initialGmailConnected={initialGmailConnected}

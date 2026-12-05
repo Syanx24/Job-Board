@@ -1,6 +1,9 @@
 import { and, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { parseValidDate } from "../eventDate";
-import type { EmailClassification } from "../llm/schema";
+import type {
+  EmailClassification,
+  StudentEmailClassification,
+} from "../llm/schema";
 import { resolveEventDate } from "../resolveEventDate";
 import { canMove, type ApplicationStatus } from "../status";
 import {
@@ -25,9 +28,10 @@ export const LOW_CONFIDENCE_THRESHOLD = 0.7;
 export interface UpsertClassificationInput {
   userId: string;
   threadId: string | null;
-  classification: EmailClassification;
+  classification: EmailClassification | StudentEmailClassification;
   emailDate?: string | null;
   userTimezone?: string | null;
+  isStudent?: boolean;
 }
 
 export type UpsertClassificationResult =
@@ -128,6 +132,19 @@ export async function setUserGmailConnected(
     .update(users)
     .set({ gmailConnected: connected })
     .where(eq(users.id, userId));
+}
+
+export async function setUserIsStudent(
+  userId: string,
+  isStudent: boolean
+): Promise<boolean> {
+  const [updated] = await db
+    .update(users)
+    .set({ isStudent })
+    .where(eq(users.id, userId))
+    .returning({ isStudent: users.isStudent });
+
+  return updated?.isStudent ?? isStudent;
 }
 
 export async function getApplicationsWithConfidence(
@@ -453,25 +470,54 @@ export async function deleteApplicationForUser(
 export async function upsertFromClassification(
   input: UpsertClassificationInput
 ): Promise<UpsertClassificationResult> {
-  const { userId, threadId, classification, emailDate } = input;
+  const {
+    userId,
+    threadId,
+    classification,
+    emailDate,
+    isStudent = false,
+  } = input;
 
-  if (!classification.is_job_related) {
+  const emailKind = classification.email_kind ?? "application_update";
+
+  if (!classification.is_job_related || emailKind === "not_job_related") {
     return { action: "ignored" };
   }
+
+  const isCampusOpportunity =
+    isStudent && emailKind === "campus_opportunity";
 
   const trimmedCompany = classification.company?.trim() ?? "";
   const trimmedRole = classification.role?.trim() ?? "";
   const companyName = trimmedCompany || "Unknown Company";
   const roleName = trimmedRole || "Unknown Role";
-  const targetStatus: ApplicationStatus =
-    classification.confidence < LOW_CONFIDENCE_THRESHOLD ||
-      classification.status === null
-      ? "needs_review"
-      : classification.status;
+
+  let targetStatus: ApplicationStatus;
+  if (isCampusOpportunity) {
+    targetStatus =
+      classification.confidence < LOW_CONFIDENCE_THRESHOLD
+        ? "needs_review"
+        : "campus_drive";
+  } else {
+    const rawStatus: ApplicationStatus | null =
+      !isStudent && classification.status === "campus_drive"
+        ? "applied"
+        : classification.status;
+    targetStatus =
+      classification.confidence < LOW_CONFIDENCE_THRESHOLD || rawStatus === null
+        ? "needs_review"
+        : rawStatus;
+  }
+
   const parsedEmailDate = parseValidDate(emailDate);
   const createdTimestamp = parsedEmailDate ?? new Date();
-  const classifiedDatedStage =
-    classification.status && isDatedStage(classification.status)
+  const classifiedDatedStage: DatedStage | null = isCampusOpportunity
+    ? targetStatus === "campus_drive"
+      ? "campus_drive"
+      : null
+    : targetStatus !== "needs_review" &&
+        classification.status &&
+        isDatedStage(classification.status)
       ? classification.status
       : null;
   const resolvedStageDate = classifiedDatedStage
@@ -493,33 +539,78 @@ export async function upsertFromClassification(
   return db.transaction(async (tx) => {
     let existing: Application | undefined;
 
-    if (threadId) {
-      const [byThread] = await tx
-        .select()
-        .from(applications)
-        .where(
-          and(
-            eq(applications.userId, userId),
-            eq(applications.threadId, threadId)
+    if (isCampusOpportunity) {
+      if (trimmedCompany) {
+        const [byCompany] = await tx
+          .select()
+          .from(applications)
+          .where(
+            and(
+              eq(applications.userId, userId),
+              ilike(applications.company, trimmedCompany)
+            )
           )
-        )
-        .limit(1);
-      existing = byThread;
-    }
+          .limit(1);
+        existing = byCompany;
+      }
 
-    if (!existing && classification.company) {
-      const [byCompanyRole] = await tx
-        .select()
-        .from(applications)
-        .where(
-          and(
-            eq(applications.userId, userId),
-            ilike(applications.company, companyName),
-            ilike(applications.role, roleName)
+      if (!existing && threadId) {
+        const [byThread] = await tx
+          .select()
+          .from(applications)
+          .where(
+            and(
+              eq(applications.userId, userId),
+              eq(applications.threadId, threadId)
+            )
           )
-        )
-        .limit(1);
-      existing = byCompanyRole;
+          .limit(1);
+        existing = byThread;
+      }
+    } else {
+      if (threadId) {
+        const [byThread] = await tx
+          .select()
+          .from(applications)
+          .where(
+            and(
+              eq(applications.userId, userId),
+              eq(applications.threadId, threadId)
+            )
+          )
+          .limit(1);
+        existing = byThread;
+      }
+
+      if (!existing && classification.company) {
+        const [byCompanyRole] = await tx
+          .select()
+          .from(applications)
+          .where(
+            and(
+              eq(applications.userId, userId),
+              ilike(applications.company, companyName),
+              ilike(applications.role, roleName)
+            )
+          )
+          .limit(1);
+        existing = byCompanyRole;
+      }
+
+      if (!existing && isStudent && trimmedCompany) {
+        const [byCampusCompany] = await tx
+          .select()
+          .from(applications)
+          .where(
+            and(
+              eq(applications.userId, userId),
+              eq(applications.status, "campus_drive"),
+              ilike(applications.company, trimmedCompany)
+            )
+          )
+          .limit(1);
+        existing = byCampusCompany;
+      }
     }
 
     if (!existing) {

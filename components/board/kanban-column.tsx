@@ -13,6 +13,7 @@ interface KanbanColumnProps {
   status: ApplicationStatus;
   applications: ApplicationWithConfidence[];
   mobileView?: "horizontal" | "vertical";
+  showLeftoverStudentNote?: boolean;
   moveTargetId?: string | null;
   onOpenMoveMenu?: (applicationId: string) => void;
   onManualMove: (applicationId: string, toStatus: ApplicationStatus) => void;
@@ -24,6 +25,7 @@ export function KanbanColumn({
   status,
   applications,
   mobileView = "horizontal",
+  showLeftoverStudentNote = false,
   moveTargetId = null,
   onOpenMoveMenu,
   onManualMove,
@@ -63,6 +65,17 @@ export function KanbanColumn({
         >
           {applications.length}
         </span>
+        {status === "campus_drive" && (
+          <div
+            className="group/col-help relative ml-auto flex shrink-0 cursor-help items-center"
+            aria-label="Placement-cell announcements. Move a card to Applied after you register."
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-teal-600 transition-colors hover:text-teal-700" />
+            <div className="pointer-events-none absolute left-0 top-full z-50 mt-1 hidden w-52 rounded-md bg-[#111827] px-2.5 py-1.5 text-[11px] font-normal leading-snug text-white shadow-lg group-hover/col-help:block md:left-auto md:right-0">
+              Placement-cell announcements. Move a card to Applied after you register.
+            </div>
+          </div>
+        )}
         {status === "needs_review" && (
           <div
             className="group/col-help relative ml-auto flex shrink-0 cursor-help items-center"
@@ -76,6 +89,12 @@ export function KanbanColumn({
         )}
       </div>
 
+      {showLeftoverStudentNote && (
+        <p className="px-2 text-[11px] leading-snug text-[#6B7280] max-md:px-1.5">
+          Student mode is off. Move or delete these cards to hide this column.
+        </p>
+      )}
+
       {applications.length === 0 ? (
         <div
           className={cn(
@@ -84,7 +103,11 @@ export function KanbanColumn({
           )}
         >
           <span className="text-xs text-[#9CA3AF]">
-            {isOver ? "Drop card here" : "No applications"}
+            {isOver
+              ? "Drop card here"
+              : status === "campus_drive"
+                ? "No campus drives"
+                : "No applications"}
           </span>
         </div>
       ) : (

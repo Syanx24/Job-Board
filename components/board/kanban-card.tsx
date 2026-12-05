@@ -7,8 +7,10 @@ import { Calendar } from "lucide-react";
 import type { ApplicationWithConfidence } from "@/lib/db/queries";
 import { formatRelativeTime } from "@/lib/eventDate";
 import {
+  formatCampusDeadlineChip,
   formatStageDateChip,
   isDatedStage,
+  type CampusDeadlineTone,
   type DatedStage,
 } from "@/lib/stageEventDate";
 import type { ApplicationStatus } from "@/lib/status";
@@ -37,6 +39,28 @@ const DATE_CHIP_STYLES: Partial<
   interview: {
     pill: "border border-amber-200/80 bg-amber-50 text-amber-900",
     icon: "text-amber-600",
+  },
+};
+
+const CAMPUS_DEADLINE_STYLES: Record<
+  CampusDeadlineTone,
+  { pill: string; icon: string }
+> = {
+  today: {
+    pill: "border border-rose-200/90 bg-rose-50 text-rose-700",
+    icon: "text-rose-600",
+  },
+  soon: {
+    pill: "border border-amber-200/80 bg-amber-50 text-amber-900",
+    icon: "text-amber-600",
+  },
+  past: {
+    pill: "border border-[#E5E7EB] bg-[#F3F4F6] text-[#6B7280]",
+    icon: "text-[#9CA3AF]",
+  },
+  upcoming: {
+    pill: "border border-teal-200/80 bg-teal-50 text-teal-800",
+    icon: "text-teal-600",
   },
 };
 
@@ -69,14 +93,38 @@ export function KanbanCard({
   const trimmedRole = application.role?.trim() ?? "";
   const isMissingRole =
     trimmedRole === "" || trimmedRole.toLowerCase() === "unknown role";
-  const displayRole = isMissingRole ? "Unknown Role" : trimmedRole;
+  const displayRole = isMissingRole
+    ? application.status === "campus_drive"
+      ? "Role unknown"
+      : "Unknown Role"
+    : trimmedRole;
 
   const datedStage = isDatedStage(application.status) ? application.status : null;
   const stageDate = datedStage ? application.stageDates[datedStage] ?? null : null;
-  const formattedStageDate = formatStageDateChip(stageDate);
-  const dateChipStyle = datedStage ? DATE_CHIP_STYLES[datedStage] ?? null : null;
+  const isCampusDrive = datedStage === "campus_drive";
+  const campusDeadline = isCampusDrive
+    ? formatCampusDeadlineChip(stageDate)
+    : null;
+  const formattedStageDate = !isCampusDrive
+    ? formatStageDateChip(stageDate)
+    : null;
+  const dateChipStyle = isCampusDrive
+    ? campusDeadline
+      ? CAMPUS_DEADLINE_STYLES[campusDeadline.tone]
+      : CAMPUS_DEADLINE_STYLES.upcoming
+    : datedStage
+      ? DATE_CHIP_STYLES[datedStage] ?? null
+      : null;
   const stageLabel =
     application.status === "assessment" ? "Assessment" : "Interview";
+  const emptyDateChipLabel = isCampusDrive
+    ? "Deadline · Add date"
+    : `${stageLabel} · Add date`;
+  const filledDateChipText = isCampusDrive
+    ? campusDeadline?.label ?? null
+    : formattedStageDate
+      ? `${stageLabel}: ${formattedStageDate}`
+      : null;
 
   return (
     <>
@@ -113,7 +161,7 @@ export function KanbanCard({
 
         {datedStage && dateChipStyle && (
           <div className="min-w-0">
-            {formattedStageDate ? (
+            {filledDateChipText ? (
               <button
                 type="button"
                 onPointerDown={(e) => e.stopPropagation()}
@@ -131,7 +179,7 @@ export function KanbanCard({
                   suppressHydrationWarning
                   className="min-w-0 truncate md:whitespace-nowrap"
                 >
-                  {stageLabel}: {formattedStageDate}
+                  {filledDateChipText}
                 </span>
               </button>
             ) : (
@@ -146,7 +194,7 @@ export function KanbanCard({
                   aria-hidden="true"
                 />
                 <span className="min-w-0 truncate md:whitespace-nowrap">
-                  {stageLabel} · Add date
+                  {emptyDateChipLabel}
                 </span>
               </button>
             )}

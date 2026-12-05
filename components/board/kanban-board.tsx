@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 import { KanbanCard } from "./kanban-card";
 import { KanbanColumn } from "./kanban-column";
 import { MoveStageSheet } from "./move-stage-sheet";
+import { StudentOnboardingDialog } from "./student-onboarding-dialog";
 import {
   StageDateDialog,
   type StageDateDialogMode,
@@ -49,6 +50,7 @@ interface KanbanBoardProps {
   initialApplications?: ApplicationWithConfidence[];
   initialGmailConnected?: boolean;
   initialLastSyncedAt?: string | null;
+  initialIsStudent?: boolean | null;
 }
 
 interface SyncStatusResponse {
@@ -58,6 +60,9 @@ interface SyncStatusResponse {
   jobState: string | null;
   failedReason: string | null;
 }
+
+const NON_STUDENT_STATUSES: readonly ApplicationStatus[] =
+  APPLICATION_STATUSES.filter((status) => status !== "campus_drive");
 
 function formatSyncTime(iso: string | null): string {
   if (!iso) return "Never synced";
@@ -111,6 +116,7 @@ export function KanbanBoard({
   initialApplications = [],
   initialGmailConnected = true,
   initialLastSyncedAt = null,
+  initialIsStudent = false,
 }: KanbanBoardProps) {
   const [applications, setApplications] =
     useState<ApplicationWithConfidence[]>(initialApplications);
@@ -118,6 +124,7 @@ export function KanbanBoard({
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(
     initialLastSyncedAt
   );
+  const [isStudent, setIsStudent] = useState<boolean | null>(initialIsStudent);
   const [lookbackDays, setLookbackDays] = useState<number>(7);
   const [isRangeOpen, setIsRangeOpen] = useState(false);
   const rangeDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -241,11 +248,18 @@ export function KanbanBoard({
       }
       const data = (await res.json()) as {
         applications: ApplicationWithConfidence[];
-        user: { gmailConnected: boolean; lastSyncedAt: string | null };
+        user: {
+          gmailConnected: boolean;
+          lastSyncedAt: string | null;
+          isStudent?: boolean | null;
+        };
       };
       setApplications(data.applications);
       setGmailConnected(data.user.gmailConnected);
       setLastSyncedAt(data.user.lastSyncedAt);
+      if (data.user.isStudent !== undefined) {
+        setIsStudent(data.user.isStudent);
+      }
       setErrorMessage(null);
     } catch (err) {
       setErrorMessage(
@@ -425,19 +439,9 @@ export function KanbanBoard({
     setActiveId(String(event.active.id));
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    setActiveId(null);
-    const { active, over } = event;
-    if (!over) return;
-
-    const toStatus = String(over.id) as ApplicationStatus;
-    if (!APPLICATION_STATUSES.includes(toStatus)) return;
-
-    void handleMove(String(active.id), toStatus);
-  };
-
   const groupedByStatus = useMemo(() => {
     const groups: Record<ApplicationStatus, ApplicationWithConfidence[]> = {
+      campus_drive: [],
       applied: [],
       assessment: [],
       interview: [],
@@ -451,6 +455,24 @@ export function KanbanBoard({
     return groups;
   }, [applications]);
 
+  const showCampusDrives =
+    isStudent === true || groupedByStatus.campus_drive.length > 0;
+
+  const visibleStatuses: readonly ApplicationStatus[] = showCampusDrives
+    ? APPLICATION_STATUSES
+    : NON_STUDENT_STATUSES;
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    setActiveId(null);
+    const { active, over } = event;
+    if (!over) return;
+
+    const toStatus = String(over.id) as ApplicationStatus;
+    if (!visibleStatuses.includes(toStatus)) return;
+
+    void handleMove(String(active.id), toStatus);
+  };
+
   const activeApplication = useMemo(
     () => applications.find((a) => a.id === activeId) ?? null,
     [applications, activeId]
@@ -463,6 +485,7 @@ export function KanbanBoard({
 
   const stageCounts = useMemo<Record<ApplicationStatus, number>>(
     () => ({
+      campus_drive: groupedByStatus.campus_drive.length,
       applied: groupedByStatus.applied.length,
       assessment: groupedByStatus.assessment.length,
       interview: groupedByStatus.interview.length,
@@ -803,19 +826,26 @@ export function KanbanBoard({
                 <div
                   key={viewSwitchTick > 0 ? `${mobileView}-${viewSwitchTick}` : "board"}
                   className={cn(
-                    "md:grid md:min-h-[460px] md:min-w-[1220px] md:grid-cols-6 md:gap-3.5",
+                    showCampusDrives
+                      ? "md:grid md:min-h-[460px] md:min-w-[1420px] md:grid-cols-7 md:gap-3.5"
+                      : "md:grid md:min-h-[460px] md:min-w-[1220px] md:grid-cols-6 md:gap-3.5",
                     viewSwitchTick > 0 && "max-md:animate-board-view-switch",
                     mobileView === "vertical"
                       ? "max-md:flex max-md:flex-col max-md:gap-5"
                       : "max-md:flex max-md:w-max max-md:gap-3"
                   )}
                 >
-                  {APPLICATION_STATUSES.map((status) => (
+                  {visibleStatuses.map((status) => (
                     <KanbanColumn
                       key={status}
                       status={status}
                       applications={groupedByStatus[status]}
                       mobileView={mobileView}
+                      showLeftoverStudentNote={
+                        status === "campus_drive" &&
+                        isStudent !== true &&
+                        groupedByStatus.campus_drive.length > 0
+                      }
                       moveTargetId={moveTargetId}
                       onOpenMoveMenu={(id) => setMoveTargetId(id)}
                       onManualMove={(id, to) => void handleMove(id, to)}
@@ -862,11 +892,17 @@ export function KanbanBoard({
           company={moveTargetApplication.company}
           currentStatus={moveTargetApplication.status}
           stageCounts={stageCounts}
+          visibleStatuses={visibleStatuses}
           onSelectStage={(stage) =>
             void handleMove(moveTargetApplication.id, stage)
           }
         />
       )}
+
+      <StudentOnboardingDialog
+        open={isStudent === null}
+        onResolved={(choice) => setIsStudent(choice)}
+      />
 
       <StageDateDialog
         key={`${dateDialogQueue[0]?.applicationId ?? "none"}-${dateDialogQueue[0]?.stage ?? "none"}-${dateDialogQueue[0]?.mode ?? "none"}`}

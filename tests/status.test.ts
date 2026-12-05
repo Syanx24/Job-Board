@@ -17,8 +17,12 @@ describe("canMove", () => {
   });
 
   describe("automated transitions (isManual = false)", () => {
-    it("allows strictly forward transitions along applied < assessment < interview < offer", () => {
+    it("allows strictly forward transitions along campus_drive < applied < assessment < interview < offer", () => {
       const forwardPairs: Array<[ApplicationStatus, ApplicationStatus]> = [
+        ["campus_drive", "applied"],
+        ["campus_drive", "assessment"],
+        ["campus_drive", "interview"],
+        ["campus_drive", "offer"],
         ["applied", "assessment"],
         ["applied", "interview"],
         ["applied", "offer"],
@@ -34,9 +38,13 @@ describe("canMove", () => {
 
     it("disallows backward transitions along the pipeline", () => {
       const backwardPairs: Array<[ApplicationStatus, ApplicationStatus]> = [
+        ["applied", "campus_drive"],
+        ["assessment", "campus_drive"],
         ["assessment", "applied"],
+        ["interview", "campus_drive"],
         ["interview", "applied"],
         ["interview", "assessment"],
+        ["offer", "campus_drive"],
         ["offer", "applied"],
         ["offer", "assessment"],
         ["offer", "interview"],

@@ -36,6 +36,7 @@ async function SettingsLoader() {
       hasPreviouslyConnected={hasPreviouslyConnected}
       processedCount={stats.processedCount}
       needsReviewCount={stats.needsReviewCount}
+      initialIsStudent={user.isStudent === true}
     />
   );
 }

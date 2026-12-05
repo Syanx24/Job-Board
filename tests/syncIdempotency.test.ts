@@ -25,6 +25,7 @@ describe("processSyncJob idempotency", () => {
       lastHistoryId: null,
       lastSyncedAt: null,
       gmailConnected: true,
+      isStudent: false,
     };
 
     const messages: gmail_v1.Schema$Message[] = [
@@ -202,6 +203,7 @@ describe("processSyncJob idempotency", () => {
       lastHistoryId: null,
       lastSyncedAt: null,
       gmailConnected: true,
+      isStudent: false,
     };
 
     const markDisconnected = vi.fn(async () => {

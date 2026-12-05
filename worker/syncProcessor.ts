@@ -65,7 +65,12 @@ export interface SyncProcessorDeps {
     options: FetchEmailsOptions
   ) => Promise<FetchEmailsResult>;
   parseEmail: typeof parseEmail;
-  classifyEmail: (email: ParsedEmail) => Promise<ClassifyResult>;
+  classifyEmail: (
+    email: ParsedEmail,
+    client?: never,
+    userTimezone?: string,
+    options?: { isStudent?: boolean }
+  ) => Promise<ClassifyResult>;
   hasProcessedEmail: (userId: string, messageId: string) => Promise<boolean>;
   upsertFromClassification: (
     input: UpsertClassificationInput
@@ -139,6 +144,8 @@ export async function processSyncJob(
       };
     }
 
+    const isStudent = user.isStudent === true;
+
     let fetchResult: FetchEmailsResult;
     try {
       const gmailClient = await deps.createGmailClient(user.clerkId);
@@ -146,6 +153,7 @@ export async function processSyncJob(
         historyId: user.lastHistoryId,
         lookbackDays,
         maxEmails,
+        isStudent,
       });
     } catch (err) {
       if (isGmailAuthError(err)) {
@@ -194,7 +202,12 @@ export async function processSyncJob(
       const classifiedBatch = await Promise.all(
         batch.map(async (item) => ({
           ...item,
-          classificationResult: await deps.classifyEmail(item.parsed),
+          classificationResult: await deps.classifyEmail(
+            item.parsed,
+            undefined,
+            undefined,
+            { isStudent }
+          ),
         }))
       );
 
@@ -205,6 +218,7 @@ export async function processSyncJob(
             threadId: parsed.threadId || null,
             classification: classificationResult.data,
             emailDate: parsed.date || null,
+            isStudent,
           });
 
           await deps.recordProcessedEmail({

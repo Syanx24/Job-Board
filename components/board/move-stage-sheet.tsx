@@ -22,6 +22,7 @@ interface MoveStageSheetProps {
   company: string;
   currentStatus: ApplicationStatus;
   stageCounts: Record<ApplicationStatus, number>;
+  visibleStatuses?: readonly ApplicationStatus[];
   onSelectStage: (stage: ApplicationStatus) => void;
 }
 
@@ -31,6 +32,7 @@ export function MoveStageSheet({
   company,
   currentStatus,
   stageCounts,
+  visibleStatuses = APPLICATION_STATUSES,
   onSelectStage,
 }: MoveStageSheetProps) {
   return (
@@ -42,7 +44,7 @@ export function MoveStageSheet({
         </SheetHeader>
 
         <div className="mt-4 flex flex-col gap-1.5" role="list">
-          {APPLICATION_STATUSES.map((stage) => {
+          {visibleStatuses.map((stage) => {
             const isCurrent = stage === currentStatus;
             const theme = BOARD_COLUMN_STYLES[stage];
 

@@ -1,7 +1,7 @@
 import { parseUtcDate, parseValidDate } from "./eventDate";
 import type { ApplicationStatus } from "./status";
 
-export const DATED_STAGES = ["assessment", "interview"] as const;
+export const DATED_STAGES = ["campus_drive", "assessment", "interview"] as const;
 export type DatedStage = (typeof DATED_STAGES)[number];
 export type StageDateSource = "email" | "user";
 
@@ -18,7 +18,11 @@ export interface ParsedStageDate {
 }
 
 export function isDatedStage(status: ApplicationStatus): status is DatedStage {
-  return status === "assessment" || status === "interview";
+  return (
+    status === "campus_drive" ||
+    status === "assessment" ||
+    status === "interview"
+  );
 }
 
 function pad2(n: number): string {
@@ -197,4 +201,71 @@ export function toTimeInputValue(
   if (!date) return "";
 
   return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+export type CampusDeadlineTone = "today" | "soon" | "past" | "upcoming";
+
+export interface CampusDeadlineChipInfo {
+  label: string;
+  tone: CampusDeadlineTone;
+}
+
+/**
+ * Formats a `campus_drive` deadline chip (`"Register by Mon 30 Nov"` or `"Deadline passed"`)
+ * and determines its urgency tone relative to `now`:
+ * - `past`: before today's calendar date
+ * - `today`: today's calendar date
+ * - `soon`: within 1–2 days
+ * - `upcoming`: 3+ days away
+ */
+export function formatCampusDeadlineChip(
+  stageDate: StageDateInfo | null | undefined,
+  now: Date = new Date()
+): CampusDeadlineChipInfo | null {
+  if (!stageDate) {
+    return null;
+  }
+
+  const date = parseUtcDate(stageDate.eventAt);
+  if (!date) {
+    return null;
+  }
+
+  const eventDayMs = stageDate.hasTime
+    ? Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+    : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+
+  const todayDayMs = Date.UTC(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate()
+  );
+  const diffDays = Math.round((eventDayMs - todayDayMs) / 86_400_000);
+
+  if (diffDays < 0) {
+    return { label: "Deadline passed", tone: "past" };
+  }
+
+  const timeZone = stageDate.hasTime ? undefined : "UTC";
+  const weekday = date.toLocaleDateString("en-US", {
+    weekday: "short",
+    timeZone,
+  });
+  const day = date.toLocaleDateString("en-US", {
+    day: "numeric",
+    timeZone,
+  });
+  const month = date.toLocaleDateString("en-US", {
+    month: "short",
+    timeZone,
+  });
+  const label = `Register by ${weekday} ${day} ${month}`;
+
+  if (diffDays === 0) {
+    return { label, tone: "today" };
+  }
+  if (diffDays <= 2) {
+    return { label, tone: "soon" };
+  }
+  return { label, tone: "upcoming" };
 }

@@ -160,6 +160,13 @@ export async function PATCH(
 
   try {
     const user = await requireAuthenticatedUser();
+    if (payload.status === "campus_drive" && user.isStudent !== true) {
+      return NextResponse.json(
+        { error: "Campus Drives is only available in student mode" },
+        { status: 400 }
+      );
+    }
+
     const updated = await moveApplicationManually(
       user.id,
       parsedId.data,

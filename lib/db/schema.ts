@@ -24,6 +24,7 @@ export const users = pgTable("users", {
   lastHistoryId: text("last_history_id"),
   lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
   gmailConnected: boolean("gmail_connected").notNull().default(false),
+  isStudent: boolean("is_student"),
 });
 
 export const applications = pgTable(
@@ -102,7 +103,7 @@ export const applicationStageDates = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     stage: applicationStatusEnum("stage")
-      .$type<"assessment" | "interview">()
+      .$type<"campus_drive" | "assessment" | "interview">()
       .notNull(),
     eventAt: timestamp("event_at", { withTimezone: true }).notNull(),
     hasTime: boolean("has_time").notNull().default(false),

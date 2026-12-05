@@ -8,6 +8,12 @@ export interface BoardColumnStyle {
 }
 
 export const BOARD_COLUMN_STYLES: Record<ApplicationStatus, BoardColumnStyle> = {
+  campus_drive: {
+    border: "border-teal-500/60",
+    dot: "bg-teal-600",
+    countBg: "bg-teal-100 text-teal-800",
+    cardBorder: "border-[#EFECE3]",
+  },
   applied: {
     border: "border-[#1D4ED8]/40",
     dot: "bg-[#1D4ED8]",

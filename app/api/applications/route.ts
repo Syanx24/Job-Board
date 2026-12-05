@@ -20,6 +20,7 @@ export async function GET() {
       user: {
         gmailConnected: user.gmailConnected,
         lastSyncedAt: user.lastSyncedAt ? user.lastSyncedAt.toISOString() : null,
+        isStudent: user.isStudent,
       },
     });
   } catch (err) {

@@ -24,9 +24,15 @@ export function clampMaxEmails(maxEmails?: number): number {
   return Math.min(Math.max(Math.trunc(maxEmails), 1), MAX_ALLOWED_EMAILS_PER_SYNC);
 }
 
-export function buildGmailQuery(lookbackDays = DEFAULT_LOOKBACK_DAYS): string {
+export function buildGmailQuery(
+  lookbackDays = DEFAULT_LOOKBACK_DAYS,
+  isStudent = false
+): string {
   const days = clampLookbackDays(lookbackDays);
-  return `newer_than:${days}d (application OR interview OR "regret to inform" OR offer OR assessment)`;
+  if (!isStudent) {
+    return `newer_than:${days}d (application OR interview OR "regret to inform" OR offer OR assessment)`;
+  }
+  return `newer_than:${days}d (application OR interview OR "regret to inform" OR offer OR assessment OR drive OR recruitment OR placement OR campus OR registration OR shortlisted OR "last date" OR eligible)`;
 }
 
 export const DEFAULT_GMAIL_QUERY = buildGmailQuery(DEFAULT_LOOKBACK_DAYS);
@@ -36,6 +42,7 @@ export interface FetchEmailsOptions {
   lookbackDays?: number;
   maxEmails?: number;
   query?: string;
+  isStudent?: boolean;
 }
 
 export interface FetchEmailsResult {
@@ -191,7 +198,11 @@ export async function fetchEmails(
 ): Promise<FetchEmailsResult> {
   const maxEmails = clampMaxEmails(options.maxEmails);
   const query =
-    options.query ?? buildGmailQuery(options.lookbackDays ?? DEFAULT_LOOKBACK_DAYS);
+    options.query ??
+    buildGmailQuery(
+      options.lookbackDays ?? DEFAULT_LOOKBACK_DAYS,
+      options.isStudent === true
+    );
 
   if (options.historyId && options.lookbackDays === undefined) {
     try {

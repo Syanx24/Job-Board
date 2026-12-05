@@ -184,6 +184,7 @@ describe("application updated_at behavior", () => {
       lastHistoryId: null,
       lastSyncedAt: null,
       gmailConnected: true,
+      isStudent: false,
     };
 
     const rawMessage: gmail_v1.Schema$Message = {
