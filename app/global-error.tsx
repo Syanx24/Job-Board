@@ -9,10 +9,13 @@ export default function GlobalError({
 }) {
   return (
     <html lang="en">
-      <body className="flex min-h-screen flex-col items-center justify-center bg-zinc-50 p-6 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
-        <div className="max-w-md space-y-4 rounded-xl border border-zinc-200 bg-white p-6 text-center shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+      <head>
+        <meta name="color-scheme" content="light" />
+      </head>
+      <body className="flex min-h-screen flex-col items-center justify-center bg-zinc-50 p-6 text-zinc-950">
+        <div className="max-w-md space-y-4 rounded-xl border border-zinc-200 bg-white p-6 text-center shadow-xs">
           <h1 className="text-xl font-semibold">Something went wrong</h1>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-zinc-600">
             An unexpected error occurred. Please try again.
           </p>
           {error.digest && (
@@ -23,7 +26,7 @@ export default function GlobalError({
           <button
             type="button"
             onClick={() => reset()}
-            className="inline-flex h-9 items-center justify-center rounded-md bg-zinc-900 px-4 text-sm font-medium text-zinc-50 hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            className="inline-flex h-9 items-center justify-center rounded-md bg-zinc-900 px-4 text-sm font-medium text-zinc-50 hover:bg-zinc-800"
           >
             Try again
           </button>

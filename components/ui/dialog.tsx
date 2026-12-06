@@ -220,7 +220,7 @@ export function DialogClose({
     <Button
       variant={variant}
       className={cn(
-        "min-h-11 w-full cursor-pointer rounded-full border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#FAF7F0] focus-visible:outline-[#1D4ED8] dark:border-[#E5E7EB] dark:bg-white dark:text-[#111827] dark:hover:bg-[#FAF7F0] sm:min-h-0 sm:w-auto",
+        "min-h-11 w-full cursor-pointer rounded-full border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#FAF7F0] focus-visible:outline-[#1D4ED8] sm:min-h-0 sm:w-auto",
         className
       )}
       onClick={(e) => {
