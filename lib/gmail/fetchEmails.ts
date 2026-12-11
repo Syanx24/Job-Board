@@ -43,12 +43,14 @@ export interface FetchEmailsOptions {
   maxEmails?: number;
   query?: string;
   isStudent?: boolean;
+  getProcessedMessageIds?: (ids: string[]) => Promise<Set<string>>;
 }
 
 export interface FetchEmailsResult {
   messages: gmail_v1.Schema$Message[];
   historyId: string | null;
   mode: "incremental" | "full";
+  skippedCount?: number;
 }
 
 function isHistoryTooOldError(err: unknown): boolean {
@@ -107,7 +109,8 @@ async function fetchMessagesByIds(
 async function fetchIncremental(
   gmailClient: gmail_v1.Gmail,
   startHistoryId: string,
-  maxEmails: number
+  maxEmails: number,
+  getProcessedMessageIds?: (ids: string[]) => Promise<Set<string>>
 ): Promise<FetchEmailsResult> {
   const messageIds = new Set<string>();
   let pageToken: string | undefined;
@@ -145,22 +148,31 @@ async function fetchIncremental(
       messageIds.size < maxEmails ? (res.data.nextPageToken ?? undefined) : undefined;
   } while (pageToken);
 
-  const messages = await fetchMessagesByIds(
-    gmailClient,
-    Array.from(messageIds)
-  );
+  const allIds = Array.from(messageIds);
+  let idsToFetch = allIds;
+  let skippedCount = 0;
+
+  if (getProcessedMessageIds && allIds.length > 0) {
+    const processedSet = await getProcessedMessageIds(allIds);
+    idsToFetch = allIds.filter((id) => !processedSet.has(id));
+    skippedCount = allIds.length - idsToFetch.length;
+  }
+
+  const messages = await fetchMessagesByIds(gmailClient, idsToFetch);
 
   return {
     messages,
     historyId: latestHistoryId,
     mode: "incremental",
+    skippedCount,
   };
 }
 
 async function fetchFull(
   gmailClient: gmail_v1.Gmail,
   query: string,
-  maxEmails: number
+  maxEmails: number,
+  getProcessedMessageIds?: (ids: string[]) => Promise<Set<string>>
 ): Promise<FetchEmailsResult> {
   const listRes = await gmailClient.users.messages.list({
     userId: "me",
@@ -173,15 +185,25 @@ async function fetchFull(
     .filter((id): id is string => typeof id === "string" && id.length > 0)
     .slice(0, maxEmails);
 
-  const profileRes = await gmailClient.users.getProfile({ userId: "me" });
-  const latestHistoryId = profileRes.data.historyId ?? null;
+  let idsToFetch = ids;
+  let skippedCount = 0;
+  if (getProcessedMessageIds && ids.length > 0) {
+    const processedSet = await getProcessedMessageIds(ids);
+    idsToFetch = ids.filter((id) => !processedSet.has(id));
+    skippedCount = ids.length - idsToFetch.length;
+  }
 
-  const messages = await fetchMessagesByIds(gmailClient, ids);
+  const [profileRes, messages] = await Promise.all([
+    gmailClient.users.getProfile({ userId: "me" }),
+    fetchMessagesByIds(gmailClient, idsToFetch),
+  ]);
+  const latestHistoryId = profileRes.data.historyId ?? null;
 
   return {
     messages,
     historyId: latestHistoryId,
     mode: "full",
+    skippedCount,
   };
 }
 
@@ -206,7 +228,12 @@ export async function fetchEmails(
 
   if (options.historyId && options.lookbackDays === undefined) {
     try {
-      return await fetchIncremental(gmailClient, options.historyId, maxEmails);
+      return await fetchIncremental(
+        gmailClient,
+        options.historyId,
+        maxEmails,
+        options.getProcessedMessageIds
+      );
     } catch (err) {
       if (isGmailAuthError(err)) {
         throw new GmailAuthError("Gmail authentication failed during history sync");
@@ -219,7 +246,12 @@ export async function fetchEmails(
   }
 
   try {
-    return await fetchFull(gmailClient, query, maxEmails);
+    return await fetchFull(
+      gmailClient,
+      query,
+      maxEmails,
+      options.getProcessedMessageIds
+    );
   } catch (err) {
     if (isGmailAuthError(err)) {
       throw new GmailAuthError("Gmail authentication failed during full sync");

@@ -71,7 +71,7 @@ export function KanbanColumn({
             aria-label="Placement-cell announcements. Move a card to Applied after you register."
           >
             <HelpCircle className="h-3.5 w-3.5 text-teal-600 transition-colors hover:text-teal-700" />
-            <div className="pointer-events-none absolute left-0 top-full z-50 mt-1 hidden w-52 rounded-md bg-[#111827] px-2.5 py-1.5 text-[11px] font-normal leading-snug text-white shadow-lg group-hover/col-help:block md:left-auto md:right-0">
+            <div className="pointer-events-none absolute right-0 top-full z-50 mt-1 hidden w-56 rounded-md bg-[#111827] px-2 py-1 text-[11px] font-normal text-white shadow-lg group-hover/col-help:block md:left-0 md:right-auto md:w-auto md:whitespace-nowrap">
               Placement-cell announcements. Move a card to Applied after you register.
             </div>
           </div>

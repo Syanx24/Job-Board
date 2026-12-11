@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { UnrecoverableError } from "bullmq";
 import {
+  getProcessedMessageIds,
   getUserById,
   hasProcessedEmail,
   markUserGmailDisconnected,
@@ -154,6 +155,7 @@ export async function processSyncJob(
         lookbackDays,
         maxEmails,
         isStudent,
+        getProcessedMessageIds: (ids) => getProcessedMessageIds(user.id, ids),
       });
     } catch (err) {
       if (isGmailAuthError(err)) {
@@ -170,28 +172,33 @@ export async function processSyncJob(
     }
 
     let processed = 0;
-    let skipped = 0;
+    let skipped = fetchResult.skippedCount ?? 0;
     let failed = 0;
+
+    const candidateMessages = fetchResult.messages.filter(
+      (rawMessage): rawMessage is typeof rawMessage & { id: string } =>
+        Boolean(rawMessage.id)
+    );
+
+    const processedFlags = await Promise.all(
+      candidateMessages.map((rawMessage) =>
+        deps.hasProcessedEmail(user.id, rawMessage.id)
+      )
+    );
 
     const toClassify: Array<{
       messageId: string;
       parsed: ParsedEmail;
     }> = [];
 
-    for (const rawMessage of fetchResult.messages) {
-      const messageId = rawMessage.id;
-      if (!messageId) {
-        continue;
-      }
-
-      const alreadyProcessed = await deps.hasProcessedEmail(user.id, messageId);
-      if (alreadyProcessed) {
+    for (let i = 0; i < candidateMessages.length; i++) {
+      if (processedFlags[i]) {
         skipped += 1;
         continue;
       }
-
+      const rawMessage = candidateMessages[i];
       toClassify.push({
-        messageId,
+        messageId: rawMessage.id,
         parsed: deps.parseEmail(rawMessage),
       });
     }

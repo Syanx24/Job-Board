@@ -81,6 +81,22 @@ export async function POST(request: Request) {
   }
 
   try {
+    const { lookbackDays, maxEmails } = parsedOptions.data;
+    const activeLock = await redis.get(`sync:lock:${userId}`);
+    if (activeLock) {
+      const existingJobId = await redis.get(`sync:lastJob:${userId}`);
+      return NextResponse.json(
+        {
+          queued: true,
+          alreadyRunning: true,
+          jobId: existingJobId ?? "",
+          lookbackDays,
+          maxEmails,
+        },
+        { status: 202 }
+      );
+    }
+
     const rateLimit = await checkSyncRateLimit(userId);
     if (!rateLimit.allowed) {
       logger.warn("api.sync.rate_limited", {
@@ -99,7 +115,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const { lookbackDays, maxEmails } = parsedOptions.data;
     const jobId = await enqueueSyncJob(userId, { lookbackDays, maxEmails });
     if (jobId) {
       await redis.set(`sync:lastJob:${userId}`, jobId, "EX", 3600);

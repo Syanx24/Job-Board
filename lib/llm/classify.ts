@@ -14,7 +14,8 @@ import {
 } from "./schema";
 
 export const FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite";
-const LLM_TIMEOUT_MS = 15_000;
+const LLM_TIMEOUT_MS = 10_000;
+const TRANSIENT_RETRY_DELAY_MS = 600;
 
 export type ClassifyResult =
   | { ok: true; data: EmailClassification | StudentEmailClassification }
@@ -165,6 +166,12 @@ export async function classifyEmail(
 
       if (lastTransient && model !== FALLBACK_GEMINI_MODEL) {
         model = FALLBACK_GEMINI_MODEL;
+      }
+
+      if (lastTransient && attempt === 0) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, TRANSIENT_RETRY_DELAY_MS)
+        );
       }
     }
   }

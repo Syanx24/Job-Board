@@ -80,6 +80,27 @@ export async function hasProcessedEmail(
   return Boolean(existing);
 }
 
+export async function getProcessedMessageIds(
+  userId: string,
+  messageIds: string[]
+): Promise<Set<string>> {
+  if (messageIds.length === 0) {
+    return new Set();
+  }
+
+  const rows = await db
+    .select({ messageId: processedEmails.messageId })
+    .from(processedEmails)
+    .where(
+      and(
+        eq(processedEmails.userId, userId),
+        inArray(processedEmails.messageId, messageIds)
+      )
+    );
+
+  return new Set(rows.map((r) => r.messageId));
+}
+
 export interface RecordProcessedEmailInput {
   userId: string;
   messageId: string;

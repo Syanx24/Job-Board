@@ -1,6 +1,6 @@
 import { redis } from "./redis";
 
-export const SYNC_RATE_LIMIT_MAX = 5;
+export const SYNC_RATE_LIMIT_MAX = 15;
 export const SYNC_RATE_LIMIT_WINDOW_SECONDS = 300;
 
 export interface RateLimitResult {
