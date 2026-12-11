@@ -827,7 +827,7 @@ export function KanbanBoard({
                   key={viewSwitchTick > 0 ? `${mobileView}-${viewSwitchTick}` : "board"}
                   className={cn(
                     showCampusDrives
-                      ? "md:grid md:min-h-[460px] md:min-w-[1420px] md:grid-cols-7 md:gap-3.5"
+                      ? "md:grid md:min-h-[460px] md:min-w-[1520px] md:grid-cols-7 md:gap-3.5"
                       : "md:grid md:min-h-[460px] md:min-w-[1220px] md:grid-cols-6 md:gap-3.5",
                     viewSwitchTick > 0 && "max-md:animate-board-view-switch",
                     mobileView === "vertical"

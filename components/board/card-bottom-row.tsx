@@ -25,10 +25,10 @@ export function CardBottomRow({
   isOverlay = false,
 }: CardBottomRowProps) {
   return (
-    <div className="flex min-w-0 items-center justify-between gap-1.5 pt-0.5">
+    <div className="flex min-w-0 items-center justify-between gap-1 pt-0.5">
       <span
         suppressHydrationWarning
-        className="min-w-0 truncate text-[11px] text-[#9CA3AF] md:whitespace-nowrap"
+        className="min-w-0 truncate text-[10.5px] leading-none text-[#9CA3AF] whitespace-nowrap"
       >
         Updated {updatedText}
       </span>

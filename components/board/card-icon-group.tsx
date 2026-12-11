@@ -15,7 +15,7 @@ interface CardIconGroupProps {
 }
 
 const ICON_BUTTON_BASE =
-  "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#D1D5DB] transition-colors group-hover:text-[#9CA3AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1 max-md:relative max-md:h-7 max-md:w-7 max-md:after:absolute max-md:after:-inset-0.5 max-md:after:content-['']";
+  "inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[#D1D5DB] transition-colors group-hover:text-[#9CA3AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1 max-md:relative max-md:h-7 max-md:w-7 max-md:after:absolute max-md:after:-inset-0.5 max-md:after:content-['']";
 
 export function CardIconGroup({
   gmailHref,
@@ -27,7 +27,7 @@ export function CardIconGroup({
   isOverlay = false,
 }: CardIconGroupProps) {
   return (
-    <div className="flex w-[76px] shrink-0 items-center justify-end max-md:w-auto max-md:gap-0.5">
+    <div className="flex shrink-0 items-center justify-end gap-0.5 max-md:gap-0">
       <a
         href={gmailHref}
         target="_blank"
@@ -50,7 +50,7 @@ export function CardIconGroup({
         onClick={onRequestDelete}
         className={cn(
           ICON_BUTTON_BASE,
-          "cursor-pointer hover:bg-rose-50 hover:!text-rose-600 disabled:pointer-events-none md:ml-1"
+          "cursor-pointer hover:bg-rose-50 hover:!text-rose-600 disabled:pointer-events-none"
         )}
       >
         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
