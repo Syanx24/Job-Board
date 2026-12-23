@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
-import "./globals.css";
+import "./tailwind.css";
+import "./base.css";
 
 export const metadata: Metadata = {
   title: "Job Board — Job Application Tracker",
