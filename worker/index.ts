@@ -2,8 +2,8 @@ import http from "node:http";
 import { Worker } from "bullmq";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
-import { redis } from "../lib/redis";
-import { SYNC_QUEUE_NAME, type SyncJobData } from "./queue";
+import Redis from "ioredis";
+import { SYNC_QUEUE_NAME, type SyncJobData } from "./syncJob";
 import { processSyncJob } from "./syncProcessor";
 
 const WORKER_CONCURRENCY = 2;
@@ -23,10 +23,12 @@ healthServer.listen(HEALTH_PORT, () => {
   logger.info("worker.health_server_listening", { port: HEALTH_PORT });
 });
 
+// BullMQ's blocking worker connection needs unlimited reconnects.
+const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const worker = new Worker<SyncJobData>(
   SYNC_QUEUE_NAME,
   async (job) => {
-    const summary = await processSyncJob(job.data);
+    const summary = await processSyncJob(job.data, undefined, job.timestamp);
     logger.info("worker.sync_completed", {
       jobId: job.id,
       userId: job.data.userId,
@@ -44,6 +46,10 @@ const worker = new Worker<SyncJobData>(
     concurrency: WORKER_CONCURRENCY,
   }
 );
+
+worker.on("error", (err) => {
+  logger.error("worker.connection_failed", { reason: err.message });
+});
 
 worker.on("failed", (job, err) => {
   logger.error("worker.sync_failed", {

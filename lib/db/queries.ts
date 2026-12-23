@@ -62,24 +62,6 @@ export async function getUserById(userId: string): Promise<User | null> {
   return user ?? null;
 }
 
-export async function hasProcessedEmail(
-  userId: string,
-  messageId: string
-): Promise<boolean> {
-  const [existing] = await db
-    .select({ messageId: processedEmails.messageId })
-    .from(processedEmails)
-    .where(
-      and(
-        eq(processedEmails.userId, userId),
-        eq(processedEmails.messageId, messageId)
-      )
-    )
-    .limit(1);
-
-  return Boolean(existing);
-}
-
 export async function getProcessedMessageIds(
   userId: string,
   messageIds: string[]
@@ -670,6 +652,12 @@ export async function upsertFromClassification(
       }
 
       return { action: "created", application: created };
+    }
+
+    // A later search or retry can backfill older mail. It must not undo
+    // a newer decision, reschedule, or manual correction.
+    if (parsedEmailDate && parsedEmailDate < existing.updatedAt) {
+      return { action: "unchanged", application: existing };
     }
 
     const statusMovedForward = canMove(existing.status, targetStatus, false);

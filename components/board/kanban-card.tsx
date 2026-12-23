@@ -132,7 +132,7 @@ export function KanbanCard({
         ref={isOverlay ? undefined : setNodeRef}
         style={style}
         className={cn(
-          "group box-border flex w-full min-w-0 flex-col gap-2 rounded-2xl border bg-white px-3.5 py-3 shadow-2xs transition-all max-md:px-3 max-md:py-2.5",
+          "application-card group box-border flex w-full min-w-0 flex-col gap-2 rounded-2xl border bg-white px-3.5 py-3 shadow-2xs transition-all max-md:px-3 max-md:py-2.5",
           theme.cardBorder,
           application.status === "needs_review" &&
             "max-md:border max-md:ring-1 max-md:ring-amber-300/80 max-md:ring-inset",
@@ -141,7 +141,7 @@ export function KanbanCard({
             "scale-[1.02] rotate-1 shadow-xl ring-2 ring-[#1D4ED8]/25 motion-reduce:scale-100 motion-reduce:rotate-0"
         )}
       >
-        <div className="min-w-0">
+        <div className="application-info min-w-0">
           <p
             className="line-clamp-2 text-sm font-semibold leading-snug text-[#111827] max-md:line-clamp-none max-md:truncate"
             title={application.company}

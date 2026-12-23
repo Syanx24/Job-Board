@@ -11,6 +11,8 @@ const pool =
   globalForDb.pgPool ??
   new Pool({
     connectionString: env.DATABASE_URL,
+    connectionTimeoutMillis: 5000,
+    statement_timeout: 15000,
   });
 
 if (env.NODE_ENV !== "production") {

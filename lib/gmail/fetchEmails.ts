@@ -29,10 +29,19 @@ export function buildGmailQuery(
   isStudent = false
 ): string {
   const days = clampLookbackDays(lookbackDays);
-  if (!isStudent) {
-    return `newer_than:${days}d (application OR interview OR "regret to inform" OR offer OR assessment)`;
+  const terms = [
+    "application", "interview", "assessment", "shortlisted", "candidacy",
+    '"thank you for applying"', '"thanks for applying"', '"regret to inform"',
+    '"not moving forward"', '"other candidates"', '"job offer"', '"offer letter"',
+    'subject:offer', '"offer of employment"', '"pleased to offer"', '"employment offer"',
+    '"coding challenge"', '"coding test"', '"take-home challenge"', '"technical test"',
+    '"online test"', '"take-home assignment"', '"phone screen"', '"technical round"',
+  ];
+  if (isStudent) {
+    terms.push("recruitment", "placement", '"campus drive"', '"hiring drive"', '"upcoming drives"',
+      '"registration deadline"', '"last date to apply"', '"eligible students"');
   }
-  return `newer_than:${days}d (application OR interview OR "regret to inform" OR offer OR assessment OR drive OR recruitment OR placement OR campus OR registration OR shortlisted OR "last date" OR eligible)`;
+  return `newer_than:${days}d -in:sent -in:drafts (${terms.join(" OR ")})`;
 }
 
 export const DEFAULT_GMAIL_QUERY = buildGmailQuery(DEFAULT_LOOKBACK_DAYS);
@@ -42,6 +51,7 @@ export interface FetchEmailsOptions {
   lookbackDays?: number;
   maxEmails?: number;
   query?: string;
+  checkDeadline?: () => void;
   isStudent?: boolean;
   getProcessedMessageIds?: (ids: string[]) => Promise<Set<string>>;
 }
@@ -53,28 +63,21 @@ export interface FetchEmailsResult {
   skippedCount?: number;
 }
 
-function isHistoryTooOldError(err: unknown): boolean {
-  if (typeof err === "object" && err !== null) {
-    const record = err as Record<string, unknown>;
-    const status =
-      typeof record.status === "number"
-        ? record.status
-        : typeof record.code === "number"
-          ? record.code
-          : undefined;
-    return status === 404;
-  }
-  return false;
+function isNotFound(err: unknown): boolean {
+  const error = err as { status?: number; code?: number; response?: { status?: number } };
+  return Number(error?.response?.status ?? error?.status ?? error?.code) === 404;
 }
 
 async function fetchMessagesByIds(
   gmailClient: gmail_v1.Gmail,
-  ids: string[]
+  ids: string[],
+  checkDeadline?: () => void
 ): Promise<gmail_v1.Schema$Message[]> {
   const messages: gmail_v1.Schema$Message[] = [];
   const batchSize = 5;
 
   for (let i = 0; i < ids.length; i += batchSize) {
+    checkDeadline?.();
     const batch = ids.slice(i, i + batchSize);
     const settled = await Promise.all(
       batch.map(async (id) => {
@@ -84,8 +87,10 @@ async function fetchMessagesByIds(
             id,
             format: "full",
           });
-          return res.data ?? null;
+          return res.data?.id ? res.data : null;
         } catch (err) {
+          // A message can be deleted between list and get.
+          if (isNotFound(err)) return null;
           if (isGmailAuthError(err)) {
             throw new GmailAuthError(
               "Gmail authentication failed while reading message"
@@ -106,105 +111,84 @@ async function fetchMessagesByIds(
   return messages;
 }
 
-async function fetchIncremental(
-  gmailClient: gmail_v1.Gmail,
-  startHistoryId: string,
+// Check IDs in bulk before downloading bodies. A page of already-synced IDs
+// must not consume the user's email budget or hide the next page.
+async function selectCandidates(
+  gmail: gmail_v1.Gmail,
+  options: FetchEmailsOptions,
   maxEmails: number,
-  getProcessedMessageIds?: (ids: string[]) => Promise<Set<string>>
+  query: string
 ): Promise<FetchEmailsResult> {
-  const messageIds = new Set<string>();
-  let pageToken: string | undefined;
-  let latestHistoryId: string | null = startHistoryId;
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  let skippedCount = 0;
 
-  do {
-    const res = await gmailClient.users.history.list({
-      userId: "me",
-      startHistoryId,
-      historyTypes: ["messageAdded"],
-      maxResults: maxEmails,
-      pageToken,
+  async function addPage(page: (string | null | undefined)[]) {
+    const unique = page.filter((id): id is string => {
+      if (!id || seen.has(id)) return false;
+      seen.add(id);
+      return true;
     });
-
-    if (res.data.historyId) {
-      latestHistoryId = res.data.historyId;
+    if (!unique.length) return;
+    const processed = await options.getProcessedMessageIds?.(unique);
+    for (const id of unique) {
+      if (processed?.has(id)) skippedCount++;
+      else ids.push(id);
     }
+  }
 
-    for (const record of res.data.history ?? []) {
-      for (const added of record.messagesAdded ?? []) {
-        const id = added.message?.id;
-        if (id) {
-          messageIds.add(id);
-          if (messageIds.size >= maxEmails) {
-            break;
-          }
-        }
-      }
-      if (messageIds.size >= maxEmails) {
+  let pageToken: string | undefined;
+  let historyId: string | null = null;
+  const startHistoryId = options.historyId;
+  const incremental = startHistoryId && options.lookbackDays === undefined && !options.query;
+  if (incremental) {
+    historyId = startHistoryId;
+    do {
+      options.checkDeadline?.();
+      const { data } = await gmail.users.history.list({
+        userId: "me", startHistoryId, historyTypes: ["messageAdded"],
+        maxResults: 100, pageToken,
+      });
+      const records = data.history ?? [];
+      const page = records.map(record => (record.messagesAdded ?? [])
+        .map(item => item.message)
+        .filter(message => !message?.labelIds?.some(label =>
+          ["SENT", "DRAFT", "SPAM", "TRASH"].includes(label)))
+        .map(message => message?.id));
+      await addPage(page.flat());
+      pageToken = data.nextPageToken ?? undefined;
+      if (ids.length > maxEmails) {
+        // Never jump to the mailbox head past an unprocessed message.
+        // Replay even a partially consumed history record on the next sync.
+        const firstDeferred = ids[maxEmails];
+        const index = page.findIndex(record => record.includes(firstDeferred));
+        if (index > 0) historyId = records[index - 1].id ?? historyId;
         break;
       }
-    }
-
-    pageToken =
-      messageIds.size < maxEmails ? (res.data.nextPageToken ?? undefined) : undefined;
-  } while (pageToken);
-
-  const allIds = Array.from(messageIds);
-  let idsToFetch = allIds;
-  let skippedCount = 0;
-
-  if (getProcessedMessageIds && allIds.length > 0) {
-    const processedSet = await getProcessedMessageIds(allIds);
-    idsToFetch = allIds.filter((id) => !processedSet.has(id));
-    skippedCount = allIds.length - idsToFetch.length;
+      historyId = pageToken
+        ? records.at(-1)?.id ?? historyId
+        : data.historyId ?? historyId;
+    } while (pageToken && ids.length < maxEmails);
+  } else {
+    // Snapshot before searching so new arrivals cannot slip past the cursor.
+    const profile = await gmail.users.getProfile({ userId: "me" });
+    do {
+      options.checkDeadline?.();
+      const { data } = await gmail.users.messages.list({
+        userId: "me",
+        q: query,
+        maxResults: pageToken ? 500 : MAX_ALLOWED_EMAILS_PER_SYNC,
+        ...(pageToken ? { pageToken } : {}),
+      });
+      await addPage((data.messages ?? []).map(message => message.id));
+      pageToken = data.nextPageToken ?? undefined;
+    } while (pageToken && ids.length < maxEmails);
+    // A capped search must continue as a search until the backlog is drained.
+    if (!pageToken && ids.length <= maxEmails) historyId = profile.data.historyId ?? null;
   }
 
-  const messages = await fetchMessagesByIds(gmailClient, idsToFetch);
-
-  return {
-    messages,
-    historyId: latestHistoryId,
-    mode: "incremental",
-    skippedCount,
-  };
-}
-
-async function fetchFull(
-  gmailClient: gmail_v1.Gmail,
-  query: string,
-  maxEmails: number,
-  getProcessedMessageIds?: (ids: string[]) => Promise<Set<string>>
-): Promise<FetchEmailsResult> {
-  const listRes = await gmailClient.users.messages.list({
-    userId: "me",
-    q: query,
-    maxResults: maxEmails,
-  });
-
-  const ids = (listRes.data.messages ?? [])
-    .map((m) => m.id)
-    .filter((id): id is string => typeof id === "string" && id.length > 0)
-    .slice(0, maxEmails);
-
-  let idsToFetch = ids;
-  let skippedCount = 0;
-  if (getProcessedMessageIds && ids.length > 0) {
-    const processedSet = await getProcessedMessageIds(ids);
-    idsToFetch = ids.filter((id) => !processedSet.has(id));
-    skippedCount = ids.length - idsToFetch.length;
-  }
-
-  const [profileRes, messages] = await Promise.all([
-    gmailClient.users.getProfile({ userId: "me" }),
-    fetchMessagesByIds(gmailClient, idsToFetch),
-  ]);
-  const latestHistoryId = profileRes.data.historyId ?? null;
-
-  return {
-    messages,
-    historyId: latestHistoryId,
-    mode: "full",
-    skippedCount,
-  };
+  const messages = await fetchMessagesByIds(gmail, ids.slice(0, maxEmails), options.checkDeadline);
+  return { messages, historyId, mode: incremental ? "incremental" : "full", skippedCount };
 }
 
 /**
@@ -226,35 +210,11 @@ export async function fetchEmails(
       options.isStudent === true
     );
 
-  if (options.historyId && options.lookbackDays === undefined) {
-    try {
-      return await fetchIncremental(
-        gmailClient,
-        options.historyId,
-        maxEmails,
-        options.getProcessedMessageIds
-      );
-    } catch (err) {
-      if (isGmailAuthError(err)) {
-        throw new GmailAuthError("Gmail authentication failed during history sync");
-      }
-      if (!isHistoryTooOldError(err)) {
-        throw err;
-      }
-      // historyId expired (404): fall back to limited full sync
-    }
-  }
-
   try {
-    return await fetchFull(
-      gmailClient,
-      query,
-      maxEmails,
-      options.getProcessedMessageIds
-    );
+    return await selectCandidates(gmailClient, options, maxEmails, query);
   } catch (err) {
-    if (isGmailAuthError(err)) {
-      throw new GmailAuthError("Gmail authentication failed during full sync");
+    if (options.historyId && options.lookbackDays === undefined && !options.query && isNotFound(err)) {
+      return selectCandidates(gmailClient, { ...options, historyId: null }, maxEmails, query);
     }
     throw err;
   }

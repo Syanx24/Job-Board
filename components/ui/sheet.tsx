@@ -84,6 +84,8 @@ export function SheetContent({
     const contentEl = contentRef.current;
     if (!contentEl) return;
 
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const focusables = Array.from(
       contentEl.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
     );
@@ -116,6 +118,7 @@ export function SheetContent({
     document.addEventListener("keydown", handleTabTrap);
     return () => {
       document.removeEventListener("keydown", handleTabTrap);
+      document.body.style.overflow = previousOverflow;
       previousFocusRef.current?.focus({ preventScroll: true });
     };
   }, [open]);
@@ -143,9 +146,9 @@ export function SheetContent({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         className={cn(
-          "relative flex flex-col border-[#EFECE3] bg-[#FDFBF7] shadow-2xl",
+          "relative flex flex-col border-[#dedfe5] bg-white shadow-2xl",
           side === "bottom"
-            ? "animate-sheet-up max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border-t px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+            ? "animate-sheet-up max-h-[88dvh] overscroll-contain w-full max-w-lg overflow-y-auto rounded-t-3xl border-t px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
             : "h-full w-72 max-w-[85vw] border-l p-6",
           className
         )}

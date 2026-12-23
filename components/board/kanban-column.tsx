@@ -40,7 +40,7 @@ export function KanbanColumn({
       ref={setNodeRef}
       aria-label={`${STATUS_LABELS[status]} column`}
       className={cn(
-        "flex min-h-[440px] flex-col gap-2.5 rounded-2xl p-1.5 transition-all duration-300 max-md:min-w-0",
+        "stage-column flex min-h-[440px] flex-col gap-2.5 rounded-2xl p-1.5 transition-all duration-300 max-md:min-w-0",
         mobileView === "vertical"
           ? "max-md:min-h-0 max-md:w-full"
           : "max-md:w-[min(70vw,256px)] max-md:shrink-0 max-md:snap-start",
@@ -49,7 +49,7 @@ export function KanbanColumn({
     >
       <div
         className={cn(
-          "flex min-w-0 items-center gap-2 border-b-2 px-2 pb-2 max-md:gap-1.5 max-md:px-1.5",
+          "stage-heading flex min-w-0 items-center gap-2 border-b-2 px-2 pb-2 max-md:gap-1.5 max-md:px-1.5",
           theme.border
         )}
       >
@@ -65,27 +65,13 @@ export function KanbanColumn({
         >
           {applications.length}
         </span>
-        {status === "campus_drive" && (
-          <div
-            className="group/col-help relative ml-auto flex shrink-0 cursor-help items-center"
-            aria-label="Placement-cell announcements. Move a card to Applied after you register."
-          >
-            <HelpCircle className="h-3.5 w-3.5 text-teal-600 transition-colors hover:text-teal-700" />
-            <div className="pointer-events-none absolute right-0 top-full z-50 mt-1 hidden w-56 rounded-md bg-[#111827] px-2 py-1 text-[11px] font-normal text-white shadow-lg group-hover/col-help:block md:left-0 md:right-auto md:w-auto md:whitespace-nowrap">
-              Placement-cell announcements. Move a card to Applied after you register.
-            </div>
-          </div>
-        )}
-        {status === "needs_review" && (
-          <div
-            className="group/col-help relative ml-auto flex shrink-0 cursor-help items-center"
-            aria-label="AI wasn't sure. Drag each card to the right stage."
-          >
-            <HelpCircle className="h-3.5 w-3.5 text-amber-600 transition-colors hover:text-amber-700" />
-            <div className="pointer-events-none absolute right-0 top-full z-50 mt-1 hidden whitespace-nowrap rounded-md bg-[#111827] px-2 py-1 text-[11px] font-normal text-white shadow-lg group-hover/col-help:block">
-              AI wasn&apos;t sure. Drag each card to the right stage.
-            </div>
-          </div>
+        {(status === "campus_drive" || status === "needs_review") && (
+          <details className="stage-info">
+            <summary aria-label={"About " + STATUS_LABELS[status]}><HelpCircle size={16}/></summary>
+            <p>{status === "campus_drive"
+              ? "Placement-cell announcements. Move a card to Applied after you register."
+              : "AI was unsure. Move each card to the right stage."}</p>
+          </details>
         )}
       </div>
 

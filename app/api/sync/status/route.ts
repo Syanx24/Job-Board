@@ -2,10 +2,9 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { requireAuthenticatedUser } from "@/lib/db/auth";
 import { logger } from "@/lib/logger";
-import { redis } from "@/lib/redis";
 import { getSyncQueue } from "@/worker/queue";
 
-export async function GET() {
+export async function GET(request: Request) {
   const { userId: clerkId } = await auth();
 
   if (!clerkId) {
@@ -15,37 +14,37 @@ export async function GET() {
   try {
     const user = await requireAuthenticatedUser();
 
-    let lockActive = false;
-    let jobState: string | null = null;
-    let failedReason: string | null = null;
-
-    try {
-      const [lockVal, lastJobId] = await Promise.all([
-        redis.get(`sync:lock:${user.id}`),
-        redis.get(`sync:lastJob:${user.id}`),
-      ]);
-
-      lockActive = Boolean(lockVal);
-
-      if (lastJobId) {
-        const job = await getSyncQueue().getJob(lastJobId);
-        if (job) {
-          jobState = await job.getState();
-          failedReason = job.failedReason ?? null;
-        }
-      }
-    } catch (redisErr) {
-      logger.warn("api.sync_status.redis_unavailable", {
-        userId: user.id,
-        reason: redisErr instanceof Error ? redisErr.message : "unknown_error",
-      });
+    const requestedId = new URL(request.url).searchParams.get("jobId");
+    const queue = getSyncQueue();
+    const jobId = requestedId ?? await queue.getDeduplicationJobId(user.id);
+    const job = jobId && /^\d{1,20}$/.test(jobId) ? await queue.getJob(jobId) : null;
+    if (jobId !== null && (!job || job.data.userId !== user.id)) {
+      return NextResponse.json({ error: "Sync job not found" }, { status: 404 });
     }
 
-    const syncInProgress =
-      lockActive ||
-      jobState === "waiting" ||
-      jobState === "active" ||
-      jobState === "delayed";
+    const jobState = job ? await job.getState() : null;
+    if (jobState === "unknown") {
+      return NextResponse.json({ error: "Sync status expired" }, { status: 404 });
+    }
+    const syncInProgress = jobState === "active" || jobState === "waiting" || jobState === "delayed";
+    // A retry can still carry the previous attempt's failedReason.
+    // Never return raw provider or database errors to the browser.
+    let failedReason = null;
+    if (jobState === "failed") {
+      switch (job?.failedReason) {
+        case "Gmail authorization required":
+          failedReason = "Reconnect Gmail in Settings and try again.";
+          break;
+        case "Email classification failed":
+          failedReason = "Some emails could not be classified. Saved results are safe. Try syncing again later.";
+          break;
+        case "Sync timed out":
+          failedReason = "Gmail sync timed out. Try again with fewer emails.";
+          break;
+        default:
+          failedReason = "Gmail sync could not finish. Please try again later.";
+      }
+    }
 
     return NextResponse.json({
       gmailConnected: user.gmailConnected,
@@ -61,7 +60,7 @@ export async function GET() {
     });
     return NextResponse.json(
       { error: "Failed to read sync status" },
-      { status: 500 }
+      { status: 503 }
     );
   }
 }

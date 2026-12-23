@@ -4,10 +4,10 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import { useGmailSync } from "@/components/use-gmail-sync";
 import Link from "next/link";
 import {
   DndContext,
@@ -23,19 +23,19 @@ import {
 } from "@dnd-kit/core";
 import {
   AlertTriangle,
-  Check,
   CheckCircle2,
-  ChevronDown,
   Columns3,
   Inbox,
-  Lock,
+  Search,
+  X,
+  SlidersHorizontal,
   RefreshCw,
   Rows3,
 } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ApplicationWithConfidence } from "@/lib/db/queries";
 import { type DatedStage } from "@/lib/stageEventDate";
-import { APPLICATION_STATUSES, type ApplicationStatus } from "@/lib/status";
+import { APPLICATION_STATUSES, STATUS_LABELS, type ApplicationStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { KanbanCard } from "./kanban-card";
 import { KanbanColumn } from "./kanban-column";
@@ -51,14 +51,6 @@ interface KanbanBoardProps {
   initialGmailConnected?: boolean;
   initialLastSyncedAt?: string | null;
   initialIsStudent?: boolean | null;
-}
-
-interface SyncStatusResponse {
-  gmailConnected: boolean;
-  lastSyncedAt: string | null;
-  syncInProgress: boolean;
-  jobState: string | null;
-  failedReason: string | null;
 }
 
 const NON_STUDENT_STATUSES: readonly ApplicationStatus[] =
@@ -79,7 +71,6 @@ function formatSyncTime(iso: string | null): string {
 const LOOKBACK_DAY_OPTIONS = [7, 14, 30, 60, 90, 180, 365] as const;
 const UNLOCKED_LOOKBACK_DAYS = new Set<number>([7]);
 const MAX_AVAILABLE_EMAILS = 10;
-const MAX_EMAILS_CAP = 50;
 const MOBILE_VIEW_STORAGE_KEY = "job-board.mobile-view";
 const MOBILE_VIEW_CHANGE_EVENT = "job-board-mobile-view-change";
 
@@ -126,14 +117,11 @@ export function KanbanBoard({
   );
   const [isStudent, setIsStudent] = useState<boolean | null>(initialIsStudent);
   const [lookbackDays, setLookbackDays] = useState<number>(7);
-  const [isRangeOpen, setIsRangeOpen] = useState(false);
-  const rangeDropdownRef = useRef<HTMLDivElement | null>(null);
-  const [maxEmails, setMaxEmails] = useState<number>(MAX_AVAILABLE_EMAILS);
-  const [maxEmailsInput, setMaxEmailsInput] = useState<string>(
-    String(MAX_AVAILABLE_EMAILS)
-  );
+  const [syncOptions, setSyncOptions] = useState(false);
+  const [maxEmails, setMaxEmails] = useState(MAX_AVAILABLE_EMAILS);
+  const [query, setQuery] = useState("");
+  const [stageFilter, setStageFilter] = useState<ApplicationStatus | "all">("all");
   const [isLoading, setIsLoading] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [moveTargetId, setMoveTargetId] = useState<string | null>(null);
   const [viewSwitchTick, setViewSwitchTick] = useState(0);
@@ -190,32 +178,6 @@ export function KanbanBoard({
     return () => clearTimeout(timer);
   }, [toastMessage]);
 
-  useEffect(() => {
-    if (!isRangeOpen) return;
-
-    const handleOutsideClick = (event: PointerEvent) => {
-      if (
-        rangeDropdownRef.current &&
-        !rangeDropdownRef.current.contains(event.target as Node)
-      ) {
-        setIsRangeOpen(false);
-      }
-    };
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsRangeOpen(false);
-      }
-    };
-
-    document.addEventListener("pointerdown", handleOutsideClick);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("pointerdown", handleOutsideClick);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [isRangeOpen]);
-
   const sensors = useSensors(
     useSensor(MouseSensor, {
       activationConstraint: { distance: 6 },
@@ -239,7 +201,10 @@ export function KanbanBoard({
   const refreshBoard = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch("/api/applications", { cache: "no-store" });
+      const res = await fetch("/api/applications", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(12_000),
+      });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as {
           error?: string;
@@ -270,70 +235,21 @@ export function KanbanBoard({
     }
   }, []);
 
-  useEffect(() => {
-    if (!isSyncing) return;
-
-    let cancelled = false;
-    const poll = async () => {
-      try {
-        const res = await fetch("/api/sync/status", { cache: "no-store" });
-        if (!res.ok || cancelled) return;
-        const statusData = (await res.json()) as SyncStatusResponse;
-        setGmailConnected(statusData.gmailConnected);
-        setLastSyncedAt(statusData.lastSyncedAt);
-
-        if (!statusData.syncInProgress) {
-          setIsSyncing(false);
-          if (statusData.jobState === "failed" && statusData.failedReason) {
-            setErrorMessage(`Sync failed: ${statusData.failedReason}`);
-          }
-          await refreshBoard();
-        }
-      } catch {
-        // Transient polling failure; retry on next tick
-      }
-    };
-
-    const interval = setInterval(() => void poll(), 2000);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, [isSyncing, refreshBoard]);
-
-  const handleSync = async () => {
-    setErrorMessage(null);
-    setIsSyncing(true);
-    const activeLookback = UNLOCKED_LOOKBACK_DAYS.has(lookbackDays)
-      ? lookbackDays
-      : 7;
-    const clampedMax = Math.min(
-      Math.max(Math.trunc(maxEmails || 1), 1),
-      MAX_AVAILABLE_EMAILS
-    );
-    try {
-      const res = await fetch("/api/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lookbackDays: activeLookback,
-          maxEmails: clampedMax,
-        }),
-      });
-      const data = (await res.json().catch(() => null)) as {
-        error?: string;
-        queued?: boolean;
-      } | null;
-
-      if (!res.ok) {
-        setIsSyncing(false);
-        setErrorMessage(data?.error ?? "Unable to start Gmail sync");
-        return;
-      }
-    } catch {
-      setIsSyncing(false);
-      setErrorMessage("Network error while starting sync");
+  const { isSyncing, startSync } = useGmailSync(async (status) => {
+    setGmailConnected(status.gmailConnected);
+    setLastSyncedAt(status.lastSyncedAt);
+    await refreshBoard();
+    if (status.jobState === "failed") {
+      setErrorMessage(status.failedReason ?? "Gmail sync failed. Please try again.");
     }
+  }, setErrorMessage);
+
+  const handleSync = () => {
+    setErrorMessage(null);
+    return startSync({
+      lookbackDays: UNLOCKED_LOOKBACK_DAYS.has(lookbackDays) ? lookbackDays : 7,
+      maxEmails: Math.min(Math.max(Math.trunc(maxEmails || 1), 1), MAX_AVAILABLE_EMAILS),
+    });
   };
 
   const handleMove = useCallback(
@@ -343,7 +259,7 @@ export function KanbanBoard({
         return;
       }
 
-      const snapshot = applications;
+
       setErrorMessage(null);
 
       // Optimistic update
@@ -393,9 +309,10 @@ export function KanbanBoard({
             app.id === applicationId ? data.application : app
           )
         );
+        setToastMessage(target.company + " moved to " + STATUS_LABELS[toStatus]);
       } catch (err) {
         // Rollback optimistic update on failure
-        setApplications(snapshot);
+        setApplications(prev => prev.map(app => app.id === target.id ? target : app));
         if (isAssessmentInterviewMove) {
           setDateDialogQueue((prev) =>
             prev.filter(
@@ -496,8 +413,60 @@ export function KanbanBoard({
     [groupedByStatus]
   );
 
+  const search = query.trim().toLowerCase();
+  const filteredStages = visibleStatuses.filter(stage =>
+    stageFilter === "all" || stage === stageFilter
+  );
+  const columns = filteredStages.map(stage => ({
+    stage,
+    items: groupedByStatus[stage].filter(app =>
+      !search || (app.company + " " + app.role).toLowerCase().includes(search)
+    ),
+  }));
+  const total = columns.reduce((sum, column) => sum + column.items.length, 0);
+
   return (
-    <div className="space-y-5 max-md:space-y-4">
+    <div className="workspace">
+      <div className="board-heading">
+        <div>
+          <h1>Application Board</h1>
+          <div className="sync-stamp" role="status">
+            <span suppressHydrationWarning>{isSyncing ? "Syncing Gmail…" : formatSyncTime(lastSyncedAt)}</span>
+            <button type="button" onClick={() => void refreshBoard()} disabled={isLoading || isSyncing}
+              aria-label="Refresh board" title="Refresh board">
+              <RefreshCw size={15} className={isLoading ? "animate-spin" : ""}/>
+            </button>
+          </div>
+        </div>
+        <div className="sync-actions">
+          <button className="action secondary" type="button" aria-expanded={syncOptions}
+            aria-controls="sync-options" onClick={() => setSyncOptions(open => !open)}>
+            <SlidersHorizontal size={17}/> Sync options
+          </button>
+          <button type="button" className="action primary" onClick={() => void handleSync()}
+            disabled={isSyncing || isLoading}>
+            <RefreshCw size={17} className={isSyncing ? "animate-spin" : ""}/>
+            {isSyncing ? "Syncing…" : "Sync Gmail"}
+          </button>
+        </div>
+      </div>
+      <div id="sync-options" hidden={!syncOptions} className="sync-options">
+        <label>Email range
+          <select value={lookbackDays} onChange={e => setLookbackDays(Number(e.target.value))} disabled={isSyncing}>
+            {LOOKBACK_DAY_OPTIONS.map(days => (
+              <option key={days} value={days} disabled={!UNLOCKED_LOOKBACK_DAYS.has(days)}>
+                Last {days} days{UNLOCKED_LOOKBACK_DAYS.has(days) ? "" : " (locked)"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>Max emails
+          <select value={maxEmails} onChange={e => setMaxEmails(Number(e.target.value))} disabled={isSyncing}>
+            {Array.from({ length:MAX_AVAILABLE_EMAILS }, (_, i) => <option key={i}>{i+1}</option>)}
+          </select>
+        </label>
+        <p>Board sync checks up to {MAX_AVAILABLE_EMAILS} new emails from the last {lookbackDays} days. Already processed emails are skipped.</p>
+      </div>
       {!gmailConnected && (
         <div
           role="alert"
@@ -506,10 +475,9 @@ export function KanbanBoard({
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <div className="text-sm">
-              <p className="font-semibold">Reconnect Gmail required</p>
+              <p className="font-semibold">Connect Gmail to sync</p>
               <p className="text-xs text-amber-800">
-                Your Gmail connection is disconnected or needs read-only
-                permission before syncing emails.
+                Allow read-only access to find recruiter updates.
               </p>
             </div>
           </div>
@@ -517,260 +485,40 @@ export function KanbanBoard({
             href="/settings"
             className="inline-flex h-8 shrink-0 items-center justify-center rounded-full bg-[#111827] px-4 text-xs font-medium text-white transition-colors hover:bg-[#1D4ED8]"
           >
-            Reconnect Gmail
+            Gmail settings
           </Link>
         </div>
       )}
 
-      <div className="relative flex flex-col justify-between gap-2 md:flex-row md:items-end md:gap-4">
-        <div className="max-md:contents md:block">
-          <div className="mb-1 flex items-center gap-2 max-md:order-2 max-md:mb-0 max-md:justify-center">
-            <span
-              className={cn(
-                "h-2.5 w-2.5 shrink-0 rounded-full",
-                isSyncing
-                  ? "animate-pulse bg-[#F59E0B]"
-                  : gmailConnected
-                    ? "bg-[#059669]"
-                    : "bg-rose-500"
-              )}
-            />
-            <span
-              suppressHydrationWarning
-              className="text-sm font-medium text-[#6B7280] max-md:text-[15px] max-md:text-[#374151]"
-            >
-              {formatSyncTime(lastSyncedAt)}
-              {isSyncing ? " • Syncing emails..." : ""}
-            </span>
-            <button
-              type="button"
-              onClick={() => void refreshBoard()}
-              disabled={isLoading}
-              aria-label="Refresh board"
-              title="Refresh board"
-              className="hidden h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#4B5563] transition-colors hover:bg-[#FAF7F0] hover:text-[#111827] disabled:opacity-50"
-            >
-              <RefreshCw
-                className={cn("h-4 w-4", isLoading && "animate-spin")}
-                aria-hidden="true"
-              />
-            </button>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#111827] max-md:order-1 max-md:w-full max-md:text-center sm:text-3xl">
-            Application Board
-          </h1>
+      {errorMessage && (
+        <div role="alert" className="board-alert">
+          <span>{errorMessage}</span>
+          <button aria-label="Dismiss error" onClick={() => setErrorMessage(null)}><X size={18}/></button>
         </div>
-
-        <div className="max-md:contents md:flex md:flex-wrap md:items-center md:gap-2">
-          <div className="flex items-center gap-2 max-md:order-3 max-md:mt-2 max-md:flex-wrap max-md:justify-center">
-            <div ref={rangeDropdownRef} className="relative">
-              <button
-                type="button"
-                id="sync-lookback-days"
-                aria-haspopup="listbox"
-                aria-expanded={isRangeOpen}
-                aria-label="Fetch emails from last N days"
-                disabled={isSyncing}
-                onClick={() => setIsRangeOpen((prev) => !prev)}
-                className="flex h-9 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 text-xs shadow-2xs transition-colors hover:bg-[#FAF7F0] focus-visible:outline-2 focus-visible:outline-[#1D4ED8] disabled:opacity-50 max-md:h-10 max-md:px-3"
-              >
-                <span className="font-medium text-[#6B7280]">Range</span>
-                <span className="font-medium text-[#111827]">
-                  Last {lookbackDays} days
-                </span>
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 text-[#6B7280] transition-transform",
-                    isRangeOpen && "rotate-180"
-                  )}
-                  aria-hidden="true"
-                />
-              </button>
-
-              {isRangeOpen && (
-                <div
-                  role="listbox"
-                  aria-label="Email range options"
-                  className="absolute right-0 top-full z-40 mt-1.5 w-44 rounded-2xl border border-[#EFECE3] bg-white p-1.5 shadow-[0_16px_40px_-12px_rgba(17,24,39,0.2)] max-md:left-0 max-md:right-auto"
-                >
-                  {LOOKBACK_DAY_OPTIONS.map((days) => {
-                    const isUnlocked = UNLOCKED_LOOKBACK_DAYS.has(days);
-                    const isSelected = lookbackDays === days;
-                    return (
-                      <button
-                        key={days}
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        disabled={!isUnlocked}
-                        title={
-                          isUnlocked
-                            ? `Sync emails from last ${days} days`
-                            : "Locked for now"
-                        }
-                        onClick={() => {
-                          if (!isUnlocked) return;
-                          setLookbackDays(days);
-                          setIsRangeOpen(false);
-                        }}
-                        className={cn(
-                          "flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors",
-                          isUnlocked
-                            ? isSelected
-                              ? "bg-[#FAF7F0] font-semibold text-[#111827]"
-                              : "text-[#374151] hover:bg-[#FAF7F0]"
-                            : "cursor-not-allowed text-[#9CA3AF]"
-                        )}
-                      >
-                        <span>Last {days} days</span>
-                        {isUnlocked ? (
-                          isSelected && (
-                            <Check
-                              className="h-3.5 w-3.5 text-[#1D4ED8]"
-                              aria-hidden="true"
-                            />
-                          )
-                        ) : (
-                          <Lock
-                            className="h-3 w-3 shrink-0 text-[#9CA3AF]"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div className="flex h-9 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 shadow-2xs max-md:h-10 max-md:px-3">
-              <label
-                htmlFor="sync-max-emails"
-                className="text-xs font-medium text-[#6B7280]"
-              >
-                Max
-              </label>
-              <input
-                id="sync-max-emails"
-                aria-label={`Maximum emails per sync (up to ${MAX_AVAILABLE_EMAILS}; ${MAX_EMAILS_CAP - MAX_AVAILABLE_EMAILS} more locked)`}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={MAX_AVAILABLE_EMAILS}
-                value={maxEmailsInput}
-                disabled={isSyncing}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  const isMobile =
-                    window.matchMedia("(max-width: 767px)").matches;
-                  if (isMobile && raw === "") {
-                    setMaxEmailsInput("");
-                    return;
-                  }
-                  const val = Number(raw);
-                  if (Number.isNaN(val)) {
-                    if (isMobile) return;
-                    setMaxEmails(1);
-                    setMaxEmailsInput("1");
-                  } else {
-                    const clamped = Math.min(
-                      Math.max(Math.trunc(val), 1),
-                      MAX_AVAILABLE_EMAILS
-                    );
-                    setMaxEmails(clamped);
-                    setMaxEmailsInput(String(clamped));
-                  }
-                }}
-                onBlur={() => {
-                  if (maxEmailsInput === "") {
-                    setMaxEmailsInput(String(maxEmails));
-                  }
-                }}
-                className="w-10 bg-transparent text-center text-xs font-medium text-[#111827] focus:outline-none disabled:opacity-50 max-md:w-12 max-md:rounded-md max-md:bg-[#FAF7F0]/80 max-md:py-0.5"
-              />
-              <span className="text-[11px] text-[#9CA3AF]">
-                / {MAX_AVAILABLE_EMAILS}
-              </span>
-              <span
-                title={`${MAX_EMAILS_CAP - MAX_AVAILABLE_EMAILS} more emails (up to ${MAX_EMAILS_CAP}) locked for now`}
-                aria-label={`Up to ${MAX_EMAILS_CAP} emails locked`}
-                className="inline-flex items-center gap-0.5 rounded-full bg-[#FAF7F0] px-1.5 py-0.5 text-[10px] font-medium text-[#9CA3AF] max-md:border max-md:border-[#E5E7EB] max-md:px-2 max-md:text-[11px] max-md:text-[#6B7280]"
-              >
-                <Lock className="h-2.5 w-2.5 max-md:h-3 max-md:w-3" aria-hidden="true" />
-                <span>{MAX_EMAILS_CAP}</span>
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void refreshBoard()}
-            disabled={isLoading}
-            className="hidden h-9 min-w-[78px] shrink-0 items-center justify-center rounded-full border border-[#E5E7EB] bg-white px-4 text-xs font-medium text-[#111827] shadow-2xs transition-colors hover:bg-[#FAF7F0] disabled:opacity-50 md:inline-flex"
-          >
-            Refresh
-          </button>
-
-          <div className="max-md:order-4 max-md:mt-1 max-md:flex max-md:items-center max-md:justify-center max-md:gap-3 md:contents">
-            {/* Mobile-only compact layout switch (< 768px) */}
-            <ToggleGroup
-              value={mobileView}
-              onValueChange={handleMobileViewChange}
-              aria-label="Board layout view"
-              className="h-10 p-1 md:hidden"
-            >
-              <ToggleGroupItem
-                value="horizontal"
-                aria-label="Horizontal board view"
-                indicatorClassName="border border-[#E5E7EB] bg-white shadow-2xs"
-                className="h-8 min-h-0 px-2.5 text-[11px] data-[state=on]:text-[#111827]"
-              >
-                <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Horizontal</span>
-              </ToggleGroupItem>
-              <ToggleGroupItem
-                value="vertical"
-                aria-label="Vertical board view"
-                indicatorClassName="border border-[#E5E7EB] bg-white shadow-2xs"
-                className="h-8 min-h-0 px-2.5 text-[11px] data-[state=on]:text-[#111827]"
-              >
-                <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Vertical</span>
-              </ToggleGroupItem>
-            </ToggleGroup>
-
-            <button
-              type="button"
-              onClick={() => void handleSync()}
-              disabled={isSyncing}
-              className="inline-flex h-9 min-w-[120px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#111827] px-4 text-xs font-medium text-white shadow-xs transition-all hover:bg-[#1D4ED8] hover:shadow-[0_4px_14px_rgba(29,78,216,0.28)] active:scale-[0.98] disabled:opacity-50 max-md:h-10 max-md:min-w-0"
-            >
-              <RefreshCw
-                className={isSyncing ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"}
-              />
-              {isSyncing ? "Syncing..." : "Sync Gmail"}
-            </button>
-          </div>
+      )}
+      <div className="board-tools">
+        <div className="board-search">
+          <Search size={18} aria-hidden="true"/>
+          <input type="search" aria-label="Search applications" placeholder="Search company or role"
+            value={query} onChange={e => setQuery(e.target.value)}/>
         </div>
-
-        <div
-          role="alert"
-          aria-hidden={!errorMessage}
-          className={cn(
-            "absolute inset-x-0 top-full z-30 mt-2 flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-800 shadow-sm transition-opacity duration-150 motion-reduce:transition-none",
-            errorMessage ? "opacity-100" : "pointer-events-none opacity-0"
+        <select aria-label="Filter by stage" value={stageFilter}
+          onChange={e => setStageFilter(e.target.value as ApplicationStatus | "all")}>
+          <option value="all">All stages ({applications.length})</option>
+          {visibleStatuses.map(stage =>
+            <option key={stage} value={stage}>{STATUS_LABELS[stage]} ({stageCounts[stage]})</option>
           )}
-        >
-          <span className="min-w-0 truncate">{errorMessage ?? ""}</span>
-          <button
-            type="button"
-            tabIndex={errorMessage ? 0 : -1}
-            onClick={() => setErrorMessage(null)}
-            className="shrink-0 text-xs font-medium underline"
-          >
-            Dismiss
-          </button>
-        </div>
+        </select>
+        <span role="status">{total} {total === 1 ? "application" : "applications"}</span>
+        <ToggleGroup value={mobileView} onValueChange={handleMobileViewChange}
+          aria-label="Board layout" className="layout-switch">
+          <ToggleGroupItem value="horizontal" aria-label="Column view">
+            <Columns3 size={17}/><span>Columns</span>
+          </ToggleGroupItem>
+          <ToggleGroupItem value="vertical" aria-label="List view">
+            <Rows3 size={17}/><span>List</span>
+          </ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
       {isLoading && applications.length === 0 ? (
@@ -788,6 +536,13 @@ export function KanbanBoard({
         </div>
       ) : (
         <>
+          {total === 0 && applications.length > 0 && (
+            <div className="no-results">
+              <Search size={24}/>
+              <h2>No matching applications</h2>
+              <button onClick={() => { setQuery(""); setStageFilter("all"); }}>Clear filters</button>
+            </div>
+          )}
           {applications.length === 0 && (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#E5E7EB] bg-white/80 px-6 py-8 text-center">
               <Inbox className="mb-2 h-6 w-6 text-[#9CA3AF]" />
@@ -801,7 +556,7 @@ export function KanbanBoard({
             </div>
           )}
 
-          <DndContext
+          {total > 0 && <DndContext
             id="kanban-board-dnd"
             sensors={sensors}
             collisionDetection={closestCorners}
@@ -810,36 +565,17 @@ export function KanbanBoard({
             onDragEnd={handleDragEnd}
             onDragCancel={() => setActiveId(null)}
           >
-            <div className="w-full rounded-3xl border border-[#EFECE3] bg-[#FAF7F0]/60 p-2.5">
+            <div className="board-scroll" data-layout={mobileView} data-dragging={Boolean(activeId)}>
               <div
-                className={cn(
-                  "w-full p-1",
-                  mobileView === "vertical"
-                    ? "max-md:overflow-visible md:overflow-x-auto"
-                    : "overflow-x-auto overscroll-x-contain",
-                  mobileView === "horizontal" &&
-                    !activeId &&
-                    "max-md:snap-x max-md:snap-proximity",
-                  activeId && "max-md:overscroll-none"
-                )}
+                key={viewSwitchTick}
+                className={cn("application-columns", viewSwitchTick > 0 && "animate-board-view-switch")}
+                data-single={columns.length === 1}
               >
-                <div
-                  key={viewSwitchTick > 0 ? `${mobileView}-${viewSwitchTick}` : "board"}
-                  className={cn(
-                    showCampusDrives
-                      ? "md:grid md:min-h-[460px] md:min-w-[1520px] md:grid-cols-7 md:gap-3.5"
-                      : "md:grid md:min-h-[460px] md:min-w-[1220px] md:grid-cols-6 md:gap-3.5",
-                    viewSwitchTick > 0 && "max-md:animate-board-view-switch",
-                    mobileView === "vertical"
-                      ? "max-md:flex max-md:flex-col max-md:gap-5"
-                      : "max-md:flex max-md:w-max max-md:gap-3"
-                  )}
-                >
-                  {visibleStatuses.map((status) => (
+                  {columns.map(({stage: status, items}) => (
                     <KanbanColumn
                       key={status}
                       status={status}
-                      applications={groupedByStatus[status]}
+                      applications={items}
                       mobileView={mobileView}
                       showLeftoverStudentNote={
                         status === "campus_drive" &&
@@ -859,7 +595,6 @@ export function KanbanBoard({
                       }
                     />
                   ))}
-                </div>
               </div>
             </div>
 
@@ -868,7 +603,7 @@ export function KanbanBoard({
                 <KanbanCard application={activeApplication} isOverlay />
               ) : null}
             </DragOverlay>
-          </DndContext>
+          </DndContext>}
         </>
       )}
 

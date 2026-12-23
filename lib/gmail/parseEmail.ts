@@ -23,6 +23,7 @@ function decodeBase64Url(encoded: string): string {
 
 function stripHtmlTags(html: string): string {
   return html
+    .replace(/<blockquote\b[^>]*>[\s\S]*?<\/blockquote>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<br\s*\/?>/gi, "\n")
@@ -40,12 +41,13 @@ function extractPartBody(
   part: gmail_v1.Schema$MessagePart | undefined,
   mimeType: "text/plain" | "text/html"
 ): string | null {
-  if (!part) {
+  if (!part || part.filename) {
     return null;
   }
 
   if (part.mimeType === mimeType && part.body?.data) {
-    return decodeBase64Url(part.body.data);
+    const decoded = decodeBase64Url(part.body.data);
+    if (decoded.trim()) return decoded;
   }
 
   if (part.parts) {
@@ -110,11 +112,12 @@ export function parseEmail(message: gmail_v1.Schema$Message): ParsedEmail {
   const sender = getHeader(headers, "From");
   const subject = getHeader(headers, "Subject");
   const dateHeader = getHeader(headers, "Date");
-  const date =
-    dateHeader ||
-    (message.internalDate
-      ? new Date(Number(message.internalDate)).toISOString()
-      : "");
+  const internalDate = new Date(Number(message.internalDate));
+  const date = Number.isFinite(Date.parse(dateHeader))
+    ? dateHeader
+    : message.internalDate && Number.isFinite(internalDate.getTime())
+      ? internalDate.toISOString()
+      : "";
 
   const plainText = extractPartBody(message.payload, "text/plain");
   const htmlText =
@@ -122,7 +125,7 @@ export function parseEmail(message: gmail_v1.Schema$Message): ParsedEmail {
 
   const rawBody =
     plainText ?? (htmlText !== null ? stripHtmlTags(htmlText) : "");
-  const cleaned = cleanEmailBody(rawBody);
+  const cleaned = cleanEmailBody(rawBody).replace(/[ \t]+/g, " ");
   const body = cleaned.slice(0, MAX_BODY_CHARS);
 
   const rawSnippet = (message.snippet ?? cleaned).replace(/\s+/g, " ").trim();

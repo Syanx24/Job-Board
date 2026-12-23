@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useGmailSync } from "@/components/use-gmail-sync";
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { Check, ExternalLink, Loader2, RefreshCw } from "lucide-react";
@@ -81,14 +82,6 @@ function formatRelativeSynced(isoDate: string | null): string {
   return "Synced just now";
 }
 
-interface SyncStatusResponse {
-  gmailConnected: boolean;
-  lastSyncedAt: string | null;
-  syncInProgress: boolean;
-  jobState: string | null;
-  failedReason: string | null;
-}
-
 interface GmailCardProps {
   initialGmailConnected: boolean;
   initialLastSyncedAt: string | null;
@@ -116,92 +109,24 @@ export function GmailCard({
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(
     initialLastSyncedAt
   );
-  const [isSyncing, setIsSyncing] = useState(false);
   const [isUpdatingConnection, setIsUpdatingConnection] = useState(false);
-  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current);
-      }
-    };
-  }, []);
-
-  const stopPolling = () => {
-    if (pollIntervalRef.current) {
-      clearInterval(pollIntervalRef.current);
-      pollIntervalRef.current = null;
-    }
-  };
-
-  const handleSyncNow = async () => {
-    if (isSyncing || isUpdatingConnection) return;
-    setIsSyncing(true);
-
-    try {
-      const res = await fetch("/api/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      const data = (await res.json().catch(() => null)) as {
-        error?: string;
-        queued?: boolean;
-      } | null;
-
-      if (!res.ok) {
-        setIsSyncing(false);
+  const { isSyncing, startSync } = useGmailSync(
+    (status) => {
+      setGmailConnected(status.gmailConnected);
+      setLastSyncedAt(status.lastSyncedAt);
+      if (status.lastSyncedAt) setEverConnected(true);
+      router.refresh();
+      if (status.jobState === "failed") {
         onToast({
           type: "error",
-          message: data?.error ?? "Unable to start Gmail sync.",
+          message: status.failedReason ?? "Gmail sync failed. Please try again.",
         });
-        return;
+      } else {
+        onToast({ type: "success", message: SYNC_SUCCESS_TOAST });
       }
-
-      stopPolling();
-      const pollStatus = async () => {
-        try {
-          const statusRes = await fetch("/api/sync/status", {
-            cache: "no-store",
-          });
-          if (!statusRes.ok) return;
-          const statusData = (await statusRes.json()) as SyncStatusResponse;
-          setGmailConnected(statusData.gmailConnected);
-          if (statusData.lastSyncedAt) {
-            setLastSyncedAt(statusData.lastSyncedAt);
-            setEverConnected(true);
-          }
-
-          if (!statusData.syncInProgress) {
-            stopPolling();
-            setIsSyncing(false);
-            router.refresh();
-            if (statusData.jobState === "failed") {
-              onToast({
-                type: "error",
-                message:
-                  statusData.failedReason ??
-                  "Sync failed. Check your Gmail connection.",
-              });
-            } else {
-              onToast({ type: "success", message: SYNC_SUCCESS_TOAST });
-            }
-          }
-        } catch {
-          // Transient polling error; retry on next tick
-        }
-      };
-
-      pollIntervalRef.current = setInterval(() => void pollStatus(), 2000);
-    } catch {
-      setIsSyncing(false);
-      onToast({
-        type: "error",
-        message: "Network error while starting sync.",
-      });
-    }
-  };
+    },
+    (message) => onToast({ type: "error", message })
+  );
 
   const handleReconnectGmail = async () => {
     if (isUpdatingConnection || isSyncing) return;
@@ -382,9 +307,9 @@ export function GmailCard({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-3 max-md:flex-col max-md:items-stretch max-md:gap-2">
               <Button
-                onClick={() => void handleSyncNow()}
+                onClick={() => void startSync()}
                 disabled={isSyncing || isUpdatingConnection}
-                className="h-10 min-w-[126px] bg-[#111827] px-4 text-white hover:bg-[#1F2937] focus-visible:outline-[#1D4ED8] max-md:h-11 max-md:w-full max-md:min-w-0"
+                className="h-10 min-w-[126px] bg-[#002FA7] px-4 text-white hover:bg-[#00227c] focus-visible:outline-[#002FA7] max-md:h-11 max-md:w-full max-md:min-w-0"
               >
                 {isSyncing ? (
                   <>

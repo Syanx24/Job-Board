@@ -205,23 +205,13 @@ describe("application updated_at behavior", () => {
     };
 
     const processedIds = new Set<string>();
-    const activeLocks = new Set<string>();
 
     const deps: SyncProcessorDeps = {
-      lock: {
-        async acquire(key) {
-          if (activeLocks.has(key)) return false;
-          activeLocks.add(key);
-          return true;
-        },
-        async release(key) {
-          activeLocks.delete(key);
-        },
-      },
+      getProcessedMessageIds: async () => processedIds,
       getUserById: async () => user,
       createGmailClient: async () => ({}) as never,
-      fetchEmails: async () => ({
-        messages: [rawMessage],
+      fetchEmails: async (_, options) => ({
+        messages: (await options.getProcessedMessageIds!(["msg-1"])).size ? [] : [rawMessage],
         historyId: "hist-1",
         mode: "full",
       }),
@@ -240,7 +230,6 @@ describe("application updated_at behavior", () => {
         date_kind: "none" as const,
         },
       }),
-      hasProcessedEmail: async (_u, messageId) => processedIds.has(messageId),
       upsertFromClassification,
       recordProcessedEmail: async (input) => {
         processedIds.add(input.messageId);
@@ -367,6 +356,23 @@ describe("application updated_at behavior", () => {
     });
 
     expect(backward.action).toBe("unchanged");
+    const oldRejection = await upsertFromClassification({
+      userId: "user-1",
+      threadId: "thread-1",
+      emailDate: "2026-11-01T10:00:00.000Z",
+      classification: {
+        is_job_related: true,
+        company: "Acme",
+        role: "Backend Engineer",
+        status: "rejected",
+        confidence: 0.96,
+        date_phrase: null,
+        time_phrase: null,
+        timezone_phrase: null,
+        date_kind: "none",
+      },
+    });
+    expect(oldRejection.action).toBe("unchanged");
     expect(state.apps[0].status).toBe("interview");
     expect(state.apps[0].updatedAt.toISOString()).toBe(interviewDate);
     expect(state.events).toHaveLength(1);

@@ -11,8 +11,7 @@ import {
 } from "@/lib/gmail/fetchEmails";
 import { logger } from "@/lib/logger";
 import { checkSyncRateLimit } from "@/lib/rateLimit";
-import { redis } from "@/lib/redis";
-import { enqueueSyncJob } from "@/worker/queue";
+import { enqueueSyncJob, getSyncQueue } from "@/worker/queue";
 
 const syncRequestSchema = z.object({
   lookbackDays: z
@@ -82,17 +81,10 @@ export async function POST(request: Request) {
 
   try {
     const { lookbackDays, maxEmails } = parsedOptions.data;
-    const activeLock = await redis.get(`sync:lock:${userId}`);
-    if (activeLock) {
-      const existingJobId = await redis.get(`sync:lastJob:${userId}`);
+    const existingJobId = await getSyncQueue().getDeduplicationJobId(userId);
+    if (existingJobId) {
       return NextResponse.json(
-        {
-          queued: true,
-          alreadyRunning: true,
-          jobId: existingJobId ?? "",
-          lookbackDays,
-          maxEmails,
-        },
+        { queued: true, alreadyRunning: true, jobId: existingJobId },
         { status: 202 }
       );
     }
@@ -116,10 +108,6 @@ export async function POST(request: Request) {
     }
 
     const jobId = await enqueueSyncJob(userId, { lookbackDays, maxEmails });
-    if (jobId) {
-      await redis.set(`sync:lastJob:${userId}`, jobId, "EX", 3600);
-    }
-
     logger.info("api.sync.enqueued", {
       userId,
       jobId,

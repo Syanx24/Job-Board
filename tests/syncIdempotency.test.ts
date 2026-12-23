@@ -64,7 +64,6 @@ describe("processSyncJob idempotency", () => {
     const processedEmailsStore = new Map<string, Record<string, unknown>>();
     const applicationsStore: Application[] = [];
     const statusEventsStore: StatusEvent[] = [];
-    const activeLocks = new Set<string>();
 
     const classifySpy = vi.fn(async (parsed: ReturnType<typeof parseEmail>) => {
       if (parsed.messageId === "msg-1") {
@@ -100,15 +99,8 @@ describe("processSyncJob idempotency", () => {
     });
 
     const deps: SyncProcessorDeps = {
-      lock: {
-        async acquire(key) {
-          if (activeLocks.has(key)) return false;
-          activeLocks.add(key);
-          return true;
-        },
-        async release(key) {
-          activeLocks.delete(key);
-        },
+      async getProcessedMessageIds(userId, ids) {
+        return new Set(ids.filter(id => processedEmailsStore.has(`${userId}:${id}`)));
       },
       async getUserById(id) {
         return id === user.id ? user : null;
@@ -116,18 +108,17 @@ describe("processSyncJob idempotency", () => {
       async createGmailClient() {
         return {} as gmail_v1.Gmail;
       },
-      async fetchEmails() {
+      async fetchEmails(_, options) {
+        const seen = await options.getProcessedMessageIds!(messages.map(m => m.id!));
         return {
-          messages,
+          messages: messages.filter(m => !seen.has(m.id!)),
+          skippedCount: seen.size,
           historyId: "hist-99",
           mode: "full",
         };
       },
       parseEmail,
       classifyEmail: classifySpy,
-      async hasProcessedEmail(userId, messageId) {
-        return processedEmailsStore.has(`${userId}:${messageId}`);
-      },
       async upsertFromClassification({ userId, threadId, classification }) {
         const existing = applicationsStore.find(
           (a) => a.userId === userId && a.threadId === threadId
@@ -211,12 +202,7 @@ describe("processSyncJob idempotency", () => {
     });
 
     const deps: SyncProcessorDeps = {
-      lock: {
-        async acquire() {
-          return true;
-        },
-        async release() { },
-      },
+      getProcessedMessageIds: async () => new Set(),
       async getUserById() {
         return user;
       },
@@ -229,9 +215,6 @@ describe("processSyncJob idempotency", () => {
       parseEmail,
       async classifyEmail() {
         throw new Error("Should not be called");
-      },
-      async hasProcessedEmail() {
-        return false;
       },
       async upsertFromClassification() {
         throw new Error("Should not be called");

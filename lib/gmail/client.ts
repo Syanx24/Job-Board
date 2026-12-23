@@ -35,13 +35,18 @@ export function isGmailAuthError(err: unknown): boolean {
           ? Number(rawStatus)
           : undefined;
 
-    if (status === 401 || status === 403) {
+    // Gmail also reports quota and rate limits as 403. Those should
+    // back off, never disconnect a valid Google account.
+    if (status === 401) {
       return true;
     }
 
     const message =
       typeof record.message === "string" ? record.message.toLowerCase() : "";
     if (
+      (status === 403 && /insufficientPermissions|insufficient_scope|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(
+        JSON.stringify(response?.data ?? record.errors ?? "")
+      )) ||
       message.includes("invalid_grant") ||
       message.includes("invalid credentials") ||
       message.includes("insufficient authentication scopes")
@@ -62,23 +67,22 @@ const clerk = createClerkClient({ secretKey: env.CLERK_SECRET_KEY });
 export async function createGmailClientForUser(
   clerkId: string
 ): Promise<gmail_v1.Gmail> {
-  let accessToken: string | undefined;
-  let scopes: string[] = [];
-
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let firstToken;
   try {
-    const response = await clerk.users.getUserOauthAccessToken(
-      clerkId,
-      "google"
-    );
-    const firstToken = response.data[0];
-    accessToken = firstToken?.token;
-    scopes = firstToken?.scopes ?? [];
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to retrieve Google token";
-    throw new GmailAuthError(message, "CLERK_OAUTH_ERROR");
+    const response = await Promise.race([
+      clerk.users.getUserOauthAccessToken(clerkId, "google"),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Google token lookup timed out")), 12_000);
+      }),
+    ]);
+    firstToken = response.data[0];
+  } finally {
+    clearTimeout(timer);
   }
 
+  const accessToken = firstToken?.token;
+  const scopes = firstToken?.scopes ?? [];
   if (!accessToken) {
     throw new GmailAuthError(
       "No Google OAuth access token found for user",
@@ -96,5 +100,5 @@ export async function createGmailClientForUser(
   const oauth2Client = new OAuth2Client();
   oauth2Client.setCredentials({ access_token: accessToken });
 
-  return gmail({ version: "v1", auth: oauth2Client });
+  return gmail({ version: "v1", auth: oauth2Client, timeout: 12_000, retry: false });
 }

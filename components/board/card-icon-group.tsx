@@ -15,7 +15,7 @@ interface CardIconGroupProps {
 }
 
 const ICON_BUTTON_BASE =
-  "inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[#D1D5DB] transition-colors group-hover:text-[#9CA3AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1 max-md:relative max-md:h-7 max-md:w-7 max-md:after:absolute max-md:after:-inset-0.5 max-md:after:content-['']";
+  "card-action inline-flex shrink-0 items-center justify-center rounded-lg text-[#575a65] transition-colors focus-visible:ring-2 focus-visible:ring-[#002fa7]";
 
 export function CardIconGroup({
   gmailHref,
@@ -68,7 +68,7 @@ export function CardIconGroup({
         onClick={onOpenMoveMenu}
         className={cn(
           ICON_BUTTON_BASE,
-          "cursor-pointer hover:bg-[#F3F4F6] hover:!text-[#4B5563] disabled:pointer-events-none md:hidden"
+          "cursor-pointer hover:bg-[#F3F4F6] hover:!text-[#4B5563] disabled:pointer-events-none"
         )}
       >
         <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />

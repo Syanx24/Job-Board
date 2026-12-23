@@ -141,7 +141,7 @@ export function DialogContent({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         className={cn(
-          "w-full max-w-md rounded-2xl border border-[#EFECE3] bg-white p-5 shadow-[0_24px_60px_-15px_rgba(17,24,39,0.28)] sm:p-6",
+          "w-full max-h-[90dvh] overflow-y-auto overscroll-contain max-w-md rounded-2xl border border-[#dedfe5] bg-white p-5 shadow-[0_24px_60px_-15px_rgba(17,24,39,0.28)] sm:p-6",
           className
         )}
         {...props}

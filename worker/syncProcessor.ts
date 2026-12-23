@@ -1,9 +1,7 @@
-import crypto from "node:crypto";
 import { UnrecoverableError } from "bullmq";
 import {
   getProcessedMessageIds,
   getUserById,
-  hasProcessedEmail,
   markUserGmailDisconnected,
   recordProcessedEmail,
   updateUserSyncState,
@@ -27,36 +25,13 @@ import {
 } from "../lib/gmail/parseEmail";
 import { classifyEmail, type ClassifyResult } from "../lib/llm/classify";
 import { logger } from "../lib/logger";
-import { redis } from "../lib/redis";
-import type { SyncJobData } from "./queue";
+import type { SyncJobData } from "./syncJob";
 
-const LOCK_TTL_SECONDS = 300;
-
-const RELEASE_LOCK_LUA = `
-if redis.call("get", KEYS[1]) == ARGV[1] then
-  return redis.call("del", KEYS[1])
-else
-  return 0
-end
-`;
-
-export interface SyncLockAdapter {
-  acquire(key: string, value: string, ttlSeconds: number): Promise<boolean>;
-  release(key: string, value: string): Promise<void>;
-}
-
-const defaultLockAdapter: SyncLockAdapter = {
-  async acquire(key, value, ttlSeconds) {
-    const res = await redis.set(key, value, "EX", ttlSeconds, "NX");
-    return res === "OK";
-  },
-  async release(key, value) {
-    await redis.eval(RELEASE_LOCK_LUA, 1, key, value);
-  },
-};
+const MAX_JOB_AGE_MS = 4 * 60_000;
+const CLASSIFY_BATCH_SIZE = 3;
 
 export interface SyncProcessorDeps {
-  lock: SyncLockAdapter;
+  getProcessedMessageIds: typeof getProcessedMessageIds;
   getUserById: (userId: string) => Promise<User | null>;
   createGmailClient: (
     clerkId: string
@@ -72,7 +47,6 @@ export interface SyncProcessorDeps {
     userTimezone?: string,
     options?: { isStudent?: boolean }
   ) => Promise<ClassifyResult>;
-  hasProcessedEmail: (userId: string, messageId: string) => Promise<boolean>;
   upsertFromClassification: (
     input: UpsertClassificationInput
   ) => Promise<UpsertClassificationResult>;
@@ -85,13 +59,12 @@ export interface SyncProcessorDeps {
 }
 
 const defaultDeps: SyncProcessorDeps = {
-  lock: defaultLockAdapter,
+  getProcessedMessageIds,
   getUserById,
   createGmailClient: createGmailClientForUser,
   fetchEmails,
   parseEmail,
   classifyEmail,
-  hasProcessedEmail,
   upsertFromClassification,
   recordProcessedEmail,
   updateUserSyncState,
@@ -99,7 +72,7 @@ const defaultDeps: SyncProcessorDeps = {
 };
 
 export interface SyncSummary {
-  status: "completed" | "skipped_locked" | "user_not_found";
+  status: "completed";
   processed: number;
   skipped: number;
   failed: number;
@@ -107,177 +80,91 @@ export interface SyncSummary {
 
 export async function processSyncJob(
   input: string | SyncJobData,
-  deps: SyncProcessorDeps = defaultDeps
+  deps: SyncProcessorDeps = defaultDeps,
+  queuedAt = Date.now()
 ): Promise<SyncSummary> {
-  const jobData: SyncJobData =
-    typeof input === "string" ? { userId: input } : input;
-  const { userId, lookbackDays } = jobData;
-  const maxEmails = clampMaxEmails(jobData.maxEmails);
-
-  const lockKey = `sync:lock:${userId}`;
-  const lockValue = crypto.randomUUID();
-
-  const acquired = await deps.lock.acquire(
-    lockKey,
-    lockValue,
-    LOCK_TTL_SECONDS
-  );
-
-  if (!acquired) {
-    logger.info("sync.skipped_locked", { userId });
-    return {
-      status: "skipped_locked",
-      processed: 0,
-      skipped: 0,
-      failed: 0,
-    };
+  const job = typeof input === "string" ? { userId: input } : input;
+  // Retries share the original time budget. Never advance the checkpoint
+  // when the budget expires or a provider fails partway through.
+  function checkDeadline() {
+    if (Date.now() - queuedAt >= MAX_JOB_AGE_MS) {
+      throw new UnrecoverableError("Sync timed out");
+    }
   }
 
+  checkDeadline();
+  const user = await deps.getUserById(job.userId);
+  if (!user) throw new UnrecoverableError("Account no longer exists");
+  const isStudent = user.isStudent === true;
+  let fetchResult: FetchEmailsResult;
   try {
-    const user = await deps.getUserById(userId);
-    if (!user) {
-      logger.warn("sync.user_not_found", { userId });
-      return {
-        status: "user_not_found",
-        processed: 0,
-        skipped: 0,
-        failed: 0,
-      };
-    }
+    const gmail = await deps.createGmailClient(user.clerkId);
+    fetchResult = await deps.fetchEmails(gmail, {
+      historyId: user.lastHistoryId,
+      lookbackDays: job.lookbackDays,
+      maxEmails: clampMaxEmails(job.maxEmails),
+      isStudent,
+      getProcessedMessageIds: (ids) => deps.getProcessedMessageIds(user.id, ids),
+      checkDeadline,
+    });
+  } catch (err) {
+    if (!isGmailAuthError(err)) throw err;
+    await deps.markUserGmailDisconnected(user.id);
+    throw new UnrecoverableError("Gmail authorization required");
+  }
 
-    const isStudent = user.isStudent === true;
+  // Gmail search is newest first. Persist events in chronological order,
+  // independent of how long each classifier request takes.
+  const messages = fetchResult.messages.map(deps.parseEmail);
+  messages.sort((a, b) => (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0));
 
-    let fetchResult: FetchEmailsResult;
-    try {
-      const gmailClient = await deps.createGmailClient(user.clerkId);
-      fetchResult = await deps.fetchEmails(gmailClient, {
-        historyId: user.lastHistoryId,
-        lookbackDays,
-        maxEmails,
+  let processed = 0;
+  for (let i = 0; i < messages.length; i += CLASSIFY_BATCH_SIZE) {
+    checkDeadline();
+    const batch = messages.slice(i, i + CLASSIFY_BATCH_SIZE);
+    const results = await Promise.all(batch.map((parsed) =>
+      deps.classifyEmail(parsed, undefined, undefined, { isStudent })
+    ));
+
+    // Keep successful siblings, but leave failed IDs eligible for the retry.
+    // Stop submitting more batches on an outage or quota error.
+    for (const [index, result] of results.entries()) {
+      if (!result.ok) continue;
+      checkDeadline();
+      const parsed = batch[index];
+      await deps.upsertFromClassification({
+        userId: user.id,
+        threadId: parsed.threadId || null,
+        classification: result.data,
+        emailDate: parsed.date || null,
         isStudent,
-        getProcessedMessageIds: (ids) => getProcessedMessageIds(user.id, ids),
       });
-    } catch (err) {
-      if (isGmailAuthError(err)) {
-        await deps.markUserGmailDisconnected(user.id);
-        logger.warn("sync.gmail_auth_failed", {
-          userId: user.id,
-          code: err instanceof Error ? err.name : "GmailAuthError",
-        });
-        throw new UnrecoverableError(
-          err instanceof Error ? err.message : "Gmail authentication failed"
-        );
-      }
-      throw err;
-    }
-
-    let processed = 0;
-    let skipped = fetchResult.skippedCount ?? 0;
-    let failed = 0;
-
-    const candidateMessages = fetchResult.messages.filter(
-      (rawMessage): rawMessage is typeof rawMessage & { id: string } =>
-        Boolean(rawMessage.id)
-    );
-
-    const processedFlags = await Promise.all(
-      candidateMessages.map((rawMessage) =>
-        deps.hasProcessedEmail(user.id, rawMessage.id)
-      )
-    );
-
-    const toClassify: Array<{
-      messageId: string;
-      parsed: ParsedEmail;
-    }> = [];
-
-    for (let i = 0; i < candidateMessages.length; i++) {
-      if (processedFlags[i]) {
-        skipped += 1;
-        continue;
-      }
-      const rawMessage = candidateMessages[i];
-      toClassify.push({
-        messageId: rawMessage.id,
-        parsed: deps.parseEmail(rawMessage),
+      await deps.recordProcessedEmail({
+        userId: user.id,
+        messageId: parsed.messageId,
+        confidence: result.data.confidence,
+        result: {
+          ok: true,
+          classification: result.data,
+          subject: parsed.subject,
+          sender: parsed.sender,
+          snippet: parsed.snippet.slice(0, MAX_SNIPPET_CHARS),
+        },
       });
+      processed++;
     }
-
-    const classifyBatchSize = 5;
-    for (let i = 0; i < toClassify.length; i += classifyBatchSize) {
-      const batch = toClassify.slice(i, i + classifyBatchSize);
-      const classifiedBatch = await Promise.all(
-        batch.map(async (item) => ({
-          ...item,
-          classificationResult: await deps.classifyEmail(
-            item.parsed,
-            undefined,
-            undefined,
-            { isStudent }
-          ),
-        }))
-      );
-
-      for (const { messageId, parsed, classificationResult } of classifiedBatch) {
-        if (classificationResult.ok) {
-          await deps.upsertFromClassification({
-            userId: user.id,
-            threadId: parsed.threadId || null,
-            classification: classificationResult.data,
-            emailDate: parsed.date || null,
-            isStudent,
-          });
-
-          await deps.recordProcessedEmail({
-            userId: user.id,
-            messageId,
-            confidence: classificationResult.data.confidence,
-            result: {
-              ok: true,
-              classification: classificationResult.data,
-              subject: parsed.subject,
-              sender: parsed.sender,
-              snippet: parsed.snippet.slice(0, MAX_SNIPPET_CHARS),
-            },
-          });
-          processed += 1;
-        } else {
-          if (!classificationResult.transient) {
-            await deps.recordProcessedEmail({
-              userId: user.id,
-              messageId,
-              confidence: null,
-              result: {
-                ok: false,
-                error: classificationResult.error,
-                subject: parsed.subject,
-                sender: parsed.sender,
-                snippet: parsed.snippet.slice(0, MAX_SNIPPET_CHARS),
-              },
-            });
-          }
-          failed += 1;
-        }
-      }
-    }
-
-    await deps.updateUserSyncState(user.id, fetchResult.historyId);
-
-    return {
-      status: "completed",
-      processed,
-      skipped,
-      failed,
-    };
-  } finally {
-    try {
-      await deps.lock.release(lockKey, lockValue);
-    } catch (releaseErr) {
-      logger.warn("sync.lock_release_failed", {
-        userId,
-        reason:
-          releaseErr instanceof Error ? releaseErr.message : "unknown_error",
-      });
+    if (results.some((result) => !result.ok)) {
+      logger.warn("sync.classification_failed", { userId: user.id, processed });
+      throw new Error("Email classification failed");
     }
   }
+
+  checkDeadline();
+  await deps.updateUserSyncState(user.id, fetchResult.historyId);
+  return {
+    status: "completed",
+    processed,
+    skipped: fetchResult.skippedCount ?? 0,
+    failed: 0,
+  };
 }

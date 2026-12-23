@@ -2,14 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, GraduationCap, Mail, UserRound, Database } from "lucide-react";
 import { AccountCard } from "@/components/settings/account-card";
 import { DangerZone } from "@/components/settings/danger-zone";
 import type { SettingsToast } from "@/components/settings/delete-dialog";
 import { GmailCard } from "@/components/settings/gmail-card";
 import { StudentCard } from "@/components/settings/student-card";
 
-const BACK_TO_BOARD_LABEL = "Back to board";
 const SETTINGS_TITLE = "Settings";
 const SETTINGS_SUBTITLE = "Manage your Gmail connection and your data.";
 
@@ -45,25 +44,19 @@ export function SettingsClient({
   }, [toast]);
 
   return (
-    <div className="mx-auto w-full max-w-[720px] space-y-6">
-      <div className="space-y-3 px-3">
-        <Link
-          href="/board"
-          className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-[#4B5563] transition-colors hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FDFBF7]"
-        >
-          <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
-          <span>{BACK_TO_BOARD_LABEL}</span>
-        </Link>
-
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-[#111827]">
-            {SETTINGS_TITLE}
-          </h1>
-          <p className="text-sm text-[#4B5563]">{SETTINGS_SUBTITLE}</p>
-        </div>
+    <div className="settings-screen">
+      <div className="settings-heading">
+        <h1>{SETTINGS_TITLE}</h1>
+        <p>{SETTINGS_SUBTITLE}</p>
+        <nav aria-label="Settings sections">
+          <a href="#profile"><UserRound size={17}/>Account</a>
+          <a href="#gmail"><Mail size={17}/>Gmail</a>
+          <a href="#student"><GraduationCap size={17}/>Student mode</a>
+          <a href="#data"><Database size={17}/>Data</a>
+        </nav>
       </div>
 
-      <div aria-live="polite" className="empty:hidden">
+      <div aria-live="polite" className="settings-toast empty:hidden">
         {toast && (
           <div
             role={toast.type === "error" ? "alert" : "status"}
@@ -83,21 +76,32 @@ export function SettingsClient({
         )}
       </div>
 
-      <AccountCard name={accountName} primaryEmail={primaryEmail} />
-
-      <StudentCard initialIsStudent={initialIsStudent} onToast={setToast} />
-
-      <GmailCard
-        initialGmailConnected={initialGmailConnected}
-        initialLastSyncedAt={initialLastSyncedAt}
-        hasPreviouslyConnected={hasPreviouslyConnected}
-        linkedGoogleEmail={linkedGoogleEmail}
-        processedCount={processedCount}
-        needsReviewCount={needsReviewCount}
-        onToast={setToast}
-      />
-
-      <DangerZone onToast={setToast} />
+      <div className="settings-cards">
+        <section id="profile">
+          <AccountCard name={accountName} primaryEmail={primaryEmail} />
+        </section>
+        <section id="gmail">
+          <GmailCard
+            initialGmailConnected={initialGmailConnected}
+            initialLastSyncedAt={initialLastSyncedAt}
+            hasPreviouslyConnected={hasPreviouslyConnected}
+            linkedGoogleEmail={linkedGoogleEmail}
+            processedCount={processedCount}
+            needsReviewCount={needsReviewCount}
+            onToast={setToast}
+          />
+        </section>
+        <section id="student">
+          <StudentCard initialIsStudent={initialIsStudent} onToast={setToast} />
+        </section>
+        <section id="data">
+          <DangerZone onToast={setToast} />
+        </section>
+        <div className="flex gap-6 text-sm text-[var(--muted)]">
+          <Link href="/terms">Terms</Link>
+          <Link href="/privacy">Privacy</Link>
+        </div>
+      </div>
     </div>
   );
 }

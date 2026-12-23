@@ -8,9 +8,13 @@ const globalForRedis = globalThis as unknown as {
 
 function createRedisClient(): Redis {
   const client = new Redis(env.REDIS_URL, {
-    maxRetriesPerRequest: null,
+    // Web requests should fail promptly when Redis is offline.
+    maxRetriesPerRequest: 1,
+    connectTimeout: 3000,
+    commandTimeout: 4000,
     enableReadyCheck: false,
-    lazyConnect: env.NODE_ENV === "test",
+    // Route imports also run during the build. Connect on the first command.
+    lazyConnect: true,
   });
 
   client.on("error", (err) => {

@@ -1,7 +1,10 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
+// All other routes require Clerk authentication.
 const isPublicRoute = createRouteMatcher([
   "/",
+  "/terms",
+  "/privacy",
   "/sign-in(.*)",
   "/sign-up(.*)",
   "/api/health",

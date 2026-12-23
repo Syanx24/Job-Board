@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { detectBulkMail, reconcileClassification } from "./stages";
 import { GoogleGenAI } from "@google/genai";
 import { env } from "../env";
 import type { ParsedEmail } from "../gmail/parseEmail";
@@ -15,7 +17,9 @@ import {
 
 export const FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const LLM_TIMEOUT_MS = 10_000;
-const TRANSIENT_RETRY_DELAY_MS = 600;
+// Constrain generation and validate again locally, using the same field definitions.
+const standardSchema = z.toJSONSchema(emailClassificationSchema.omit({ email_kind: true }));
+const studentSchema = z.toJSONSchema(studentEmailClassificationSchema.required({ email_kind: true }));
 
 export type ClassifyResult =
   | { ok: true; data: EmailClassification | StudentEmailClassification }
@@ -29,7 +33,7 @@ function getGeminiClient(): GoogleGenAI {
   if (!globalForGemini.gemini) {
     globalForGemini.gemini = new GoogleGenAI({
       apiKey: env.GEMINI_API_KEY,
-      httpOptions: { timeout: LLM_TIMEOUT_MS },
+      httpOptions: { timeout: LLM_TIMEOUT_MS, retryOptions: { attempts: 1 } },
     });
   }
   return globalForGemini.gemini;
@@ -54,8 +58,8 @@ function parseClassificationResponse(
     const cleaned = stripJsonFences(rawText);
     const json: unknown = JSON.parse(cleaned);
     const schema = isStudent
-      ? studentEmailClassificationSchema
-      : emailClassificationSchema;
+      ? studentEmailClassificationSchema.required({ email_kind: true })
+      : emailClassificationSchema.omit({ email_kind: true });
     const parsed = schema.safeParse(json);
 
     if (!parsed.success) {
@@ -81,6 +85,8 @@ function parseClassificationResponse(
 function isTransientError(message: string): boolean {
   const lower = message.toLowerCase();
   return (
+    lower.includes("500") ||
+    lower.includes("502") ||
     lower.includes("503") ||
     lower.includes("504") ||
     lower.includes("429") ||
@@ -95,7 +101,8 @@ async function callClassifierOnce(
   client: GoogleGenAI,
   model: string,
   userPrompt: string,
-  systemInstruction: string
+  systemInstruction: string,
+  isStudent: boolean
 ): Promise<string> {
   // Never pass tools to the LLM — classification only.
   const response = await client.models.generateContent({
@@ -104,6 +111,7 @@ async function callClassifierOnce(
     config: {
       systemInstruction,
       responseMimeType: "application/json",
+      responseJsonSchema: isStudent ? studentSchema : standardSchema,
       temperature: 0,
       maxOutputTokens: 512,
       abortSignal: AbortSignal.timeout(LLM_TIMEOUT_MS),
@@ -120,10 +128,13 @@ async function callClassifierOnce(
  */
 export async function classifyEmail(
   email: ParsedEmail,
-  client: GoogleGenAI = getGeminiClient(),
+  client?: GoogleGenAI,
   userTimezone: string = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
   options: { isStudent?: boolean } = {}
 ): Promise<ClassifyResult> {
+  const bulk = detectBulkMail(email);
+  if (bulk) return { ok: true, data: bulk };
+
   const isStudent = options.isStudent === true;
   const systemInstruction = buildClassificationSystemPrompt(isStudent);
   const userPrompt = buildClassificationUserPrompt(email, userTimezone, isStudent);
@@ -135,14 +146,15 @@ export async function classifyEmail(
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const rawText = await callClassifierOnce(
-        client,
+        client ?? getGeminiClient(),
         model,
         userPrompt,
-        systemInstruction
+        systemInstruction,
+        isStudent
       );
       const parsed = parseClassificationResponse(rawText, isStudent);
       if (parsed.ok) {
-        return parsed;
+        return { ok: true, data: reconcileClassification(email, parsed.data, isStudent) };
       }
       lastError = parsed.error;
       lastTransient = false;
@@ -150,7 +162,7 @@ export async function classifyEmail(
         attempt: attempt + 1,
         model,
         messageId: email.messageId,
-        reason: parsed.error,
+        reason: "Invalid classification",
       });
     } catch (err) {
       lastError =
@@ -161,18 +173,14 @@ export async function classifyEmail(
         model,
         messageId: email.messageId,
         transient: lastTransient,
-        reason: lastError,
+        reason: "Classifier request failed",
       });
 
-      if (lastTransient && model !== FALLBACK_GEMINI_MODEL) {
-        model = FALLBACK_GEMINI_MODEL;
-      }
-
-      if (lastTransient && attempt === 0) {
-        await new Promise((resolve) =>
-          setTimeout(resolve, TRANSIENT_RETRY_DELAY_MS)
-        );
-      }
+      // Give an overloaded service one staggered retry for this email only.
+      // A quota error must wait for the queue's longer backoff.
+      if (!lastTransient || lastError.includes("429") || attempt > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 1000 + Math.random() * 1000));
+      model = FALLBACK_GEMINI_MODEL;
     }
   }
 

@@ -1,0 +1,48 @@
+.mail-stage { width:100%; container-type:inline-size; position:relative; min-width:0 }
+.mail-space { position:relative; height:88cqw; perspective:185cqw; user-select:none; touch-action:pan-y pinch-zoom }
+.mail-space::before { content:""; position:absolute; inset:-6% -7%; background:radial-gradient(circle,#002fa724 1px,transparent 1.3px) 50% 50%/19px 19px; mask-image:radial-gradient(ellipse,black 20%,transparent 71%) }
+.flight { position:absolute; width:100%; inset:0; overflow:visible }
+.mail-shadow { position:absolute; left:17%; width:68%; height:9%; bottom:1%; background:radial-gradient(ellipse,#00257842,transparent 67%); filter:blur(1.4cqw); transform:rotate(-3deg) }
+.mail-hover, .mail-object { position:absolute; transform-style:preserve-3d }
+.mail-hover { width:66%; height:39.6cqw; left:17%; top:46%; animation:drift 6s ease-in-out infinite }
+.mail-object { inset:0; transform:rotateX(calc(-8deg + var(--lift, 0deg))) rotateY(calc(-13deg + var(--turn, 0deg))) rotateZ(-7deg); transition:transform .48s cubic-bezier(.2,.75,.2,1) }
+.mail-back, .mail-edge, .mail-floor, .envelope-face, .letter { position:absolute }
+.mail-back { inset:0; background:linear-gradient(100deg,#002480,#00124c); border-radius:4cqw; box-shadow:0 .6cqw #00268b; clip-path:inset(-60% 0 0 round 3cqw) }
+.mail-back::before { position:absolute; content:""; width:73%; height:109%; transform:rotate(45deg) skew(-12deg,-12deg); left:13%; top:-28%; border-radius:6cqw; background:linear-gradient(130deg,#002fa7,#001144 62%); box-shadow:inset .4cqw .4cqw .55cqw #5589ff }
+.mail-edge { width:6cqw; height:85%; left:-3cqw; top:6%; transform:translateZ(3cqw) rotateY(90deg); background:linear-gradient(#5072d7,#183fbb 5%,#00165a 98%); border-radius:2cqw }
+.mail-floor { left:6%; width:88%; height:6cqw; bottom:-3cqw; transform:translateZ(3cqw) rotateX(90deg); background:#00195c }
+.envelope-face { inset:0; width:100%; transform:translateZ(6cqw); overflow:visible; filter:drop-shadow(0 .6cqw .05cqw #001f78) drop-shadow(0 1.6cqw 1.3cqw #002c8d24) }
+.letter { width:92%; left:4%; height:80%; top:0; border-radius:3.1cqw; padding:0 3.3cqw; color:#101114; background:linear-gradient(167deg,white 25%,#f7f7f8 47%,#cdd6ee); border:1px solid #dfe2ec; box-shadow:inset 0 0 0 .32cqw #fffd,0 .5cqw 0 #cbd0df,0 -.2cqw .6cqw #121e4810,0 1.3cqw 3cqw #06155222; transform:var(--pose); transition:transform .85s cubic-bezier(.22,.85,.2,1) }
+.letter[data-position="0"] { --pose:translate3d(3%,-102%,1cqw) rotate(13deg); animation:sort-in .95s cubic-bezier(.24,.8,.33,1) }
+.letter[data-position="1"] { --pose:translate3d(-2%,-62%,2.5cqw) rotate(4deg) }
+.letter[data-position="2"] { --pose:translate3d(-1%,-25%,4cqw) rotate(-2deg) }
+.letter-row { display:flex; align-items:center; gap:2cqw; height:12cqw; white-space:nowrap; text-align:left; line-height:1.22 }
+.letter-row img { width:6.2cqw; height:6.2cqw; object-fit:contain; border-radius:1.4cqw }
+.letter-row img[src$="Stripe.png"] { transform:scale(1.35) }
+.letter-row strong { display:block; font-size:3.1cqw; letter-spacing:-.04em }
+.letter-row span { display:block; font-size:2.36cqw; color:#535966; margin-top:.52cqw }
+.letter-row b { display:flex; align-items:center; line-height:1; font-size:2.16cqw; font-weight:600; gap:.8cqw; background:#002fa70e; padding:1.3cqw 1.8cqw; border-radius:6cqw; color:var(--blue); margin-left:auto }
+.letter-row svg { width:2.4cqw; height:2.4cqw }
+.scene-controls { display:flex; align-items:center; justify-content:center; color:#454953; margin-top:1cqw }
+.scene-controls button { width:44px; height:44px; display:grid; place-items:center; border-radius:50% }
+.scene-controls button:hover { background:#f7f7f8; color:var(--blue) }
+.scene-controls svg { width:18px; height:18px }
+.scene-controls button:last-child { position:absolute; right:1%; border:1px solid var(--line) }
+.scene-controls button:last-child svg { width:14px; fill:currentColor }
+.progress { display:flex; gap:6px; margin:0 6px }
+.progress i { display:block; width:6px; height:6px; border-radius:9px; background:#d5d7de }
+.progress i[data-current="true"] { width:22px; background:var(--blue) }
+.mail-stage[data-rest=true] .mail-hover { animation-play-state:paused }
+@container (max-width:450px) {
+  .letter-row strong { font-size:3.75cqw }
+  .letter-row span { font-size:2.77cqw; letter-spacing:-.025em }
+  .letter-row b { font-size:2.55cqw; padding:1.4cqw }
+  .letter-row { gap:1.7cqw }
+}
+@keyframes drift { 50% { transform:translateY(-1.8cqw) rotateZ(1.8deg) } }
+@keyframes sort-in {
+  from { transform:translate3d(-1%,-25%,4cqw) rotate(-2deg) }
+  36% { transform:translate3d(7%,7%,3cqw) rotate(-1deg) }
+  80% { transform:translate3d(3%,-108%,1cqw) rotate(14deg) }
+  to { transform:var(--pose) }
+}
