@@ -15,7 +15,7 @@ interface CardIconGroupProps {
 }
 
 const ICON_BUTTON_BASE =
-  "card-action inline-flex shrink-0 items-center justify-center rounded-lg text-[#575a65] transition-colors focus-visible:ring-2 focus-visible:ring-[#002fa7]";
+  "card-action inline-flex shrink-0 items-center justify-center rounded-lg text-[#4B5563] transition-colors focus-visible:ring-2 focus-visible:ring-[#1D4ED8]";
 
 export function CardIconGroup({
   gmailHref,

@@ -1,7 +1,5 @@
-"use client";
-
-import { useState } from "react";
-import { ArrowDown, ArrowRight, Check, CheckCheck, Inbox, LockKeyhole, Mail, ScanText, SquareKanban } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, CheckCheck, ChevronDown, Inbox, LockKeyhole, Mail, ScanText, SquareKanban } from "lucide-react";
+import { Reveal } from "./reveal";
 
 const steps = [
   { title: "Connect Gmail", icon: LockKeyhole, description: "Sign in with Google. Access is read-only, and Job Board never stores full emails." },
@@ -11,8 +9,8 @@ const steps = [
 
 function StepPreview({ index }: { index: number }) {
   return (
-    <div className="step-window" aria-hidden="true">
-      <div className="step-example" key={index}>
+    <div className="step-window">
+      <div className="step-example">
         {index === 0 ? (
           <>
             <div className="step-graphic"><Mail/><span/><LockKeyhole/></div>
@@ -38,23 +36,27 @@ function StepPreview({ index }: { index: number }) {
 }
 
 export function HowItWorks() {
-  const [index, setIndex] = useState(0);
   return (
     <section className="steps section-space" id="how-it-works">
       <div className="wrap">
         <h2>From inbox to board in three steps.</h2>
-        <div className="step-layout">
-          <div className="step-list">
-            {steps.map(({ title, description, icon: Icon }, i) => (
-              <button type="button" key={title} onClick={() => setIndex(i)}
-                aria-pressed={i === index} className="step-choice">
-                <span>0{i + 1}</span>
-                <span><strong>{title}</strong><span>{description}</span></span>
-                <Icon size={23} aria-hidden="true"/>
-              </button>
-            ))}
-          </div>
-          <StepPreview index={index}/>
+        <div className="step-list">
+          {steps.map(({ title, description, icon: Icon }, i) => (
+            <Reveal key={title} delay={i * .08} className="step">
+              <details name="steps">
+                <summary>
+                  <span className="step-heading">
+                    <Icon aria-hidden="true" />
+                    <span aria-hidden="true">0{i + 1}</span>
+                  </span>
+                  <strong>{title}<ChevronDown size={18} aria-hidden="true" /></strong>
+                  <span>{description}</span>
+                </summary>
+                <StepPreview index={i} />
+              </details>
+              {i < steps.length - 1 && <ArrowRight className="step-arrow" aria-hidden="true" />}
+            </Reveal>
+          ))}
         </div>
       </div>
     </section>

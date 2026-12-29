@@ -309,7 +309,7 @@ export function GmailCard({
               <Button
                 onClick={() => void startSync()}
                 disabled={isSyncing || isUpdatingConnection}
-                className="h-10 min-w-[126px] bg-[#002FA7] px-4 text-white hover:bg-[#00227c] focus-visible:outline-[#002FA7] max-md:h-11 max-md:w-full max-md:min-w-0"
+                className="h-10 min-w-[126px] rounded-full bg-[#1D4ED8] px-4 text-white hover:bg-[#1E40AF] focus-visible:outline-[#1D4ED8] max-md:h-11 max-md:w-full max-md:min-w-0"
               >
                 {isSyncing ? (
                   <>

@@ -17,10 +17,10 @@ export function LandingFooter() {
         </nav>
       </div>
       <div>
-        <span>© 2026 Job Board · Private beta</span>
+        <span>© 2026 Job Board <span className="beta-badge">Private beta</span></span>
         <span>Not affiliated with Google. Gmail is a trademark of Google LLC.</span>
         <a href="https://syanx24.github.io/my-portfolio/" target="_blank" rel="noopener noreferrer">
-          Built with <Heart aria-label="love" size={14} fill="currentColor"/> by Sayan
+          Built with <Heart aria-label="love" size={14} fill="#F43F5E" color="#F43F5E"/> by Sayan
         </a>
       </div>
     </footer>

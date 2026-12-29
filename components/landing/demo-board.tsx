@@ -8,7 +8,9 @@ import {
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, ArrowRightLeft, Calendar, GripVertical, Play, RotateCcw, Square } from "lucide-react";
 import { APPLICATION_STATUSES, STATUS_LABELS, type ApplicationStatus } from "@/lib/status";
+import { cn } from "@/lib/utils";
 import { MoveStageSheet } from "@/components/board/move-stage-sheet";
+import { BOARD_COLUMN_STYLES } from "@/components/board/board-theme";
 
 const stages = APPLICATION_STATUSES.filter(stage => stage !== "campus_drive");
 type Sample = {
@@ -44,7 +46,7 @@ function Contents({ card }: { card: Sample }) {
     <>
       <strong>{card.company}</strong>
       <span>{card.role}</span>
-      {card.time && <small><Calendar size={13}/>{card.time}</small>}
+      {card.time && <small className={BOARD_COLUMN_STYLES[card.status].countBg}><Calendar size={13}/>{card.time}</small>}
     </>
   );
 }
@@ -57,7 +59,8 @@ function SampleCard({ card, choose, moving }: {
   return (
     <motion.div layoutId={reduced ? undefined : "sample-" + card.company}
       transition={{ type:"spring", stiffness:290, damping:29 }}
-      className="sample-card" ref={setNodeRef} data-moving={moving} data-drag={isDragging}>
+      className={cn("sample-card rounded-2xl border bg-white", BOARD_COLUMN_STYLES[card.status].cardBorder)}
+      ref={setNodeRef} data-moving={moving} data-drag={isDragging}>
       <button type="button" className="sample-select" aria-label={"Move " + card.company}
         onClick={choose} aria-haspopup="dialog">
         <Contents card={card}/><ArrowRightLeft size={15} />
@@ -72,9 +75,14 @@ function Column({ stage, cards, children }: {
   stage: ApplicationStatus; cards: number; children: React.ReactNode;
 }) {
   const { isOver, setNodeRef } = useDroppable({ id:stage });
+  const theme = BOARD_COLUMN_STYLES[stage];
   return (
     <div ref={setNodeRef} className="sample-column" data-over={isOver}>
-      <h3>{STATUS_LABELS[stage]}<span>{cards}</span></h3>
+      <h3 className={`border-b-2 ${theme.border}`}>
+        <i className={theme.dot} aria-hidden="true" />
+        {STATUS_LABELS[stage]}
+        <span className={theme.countBg}>{cards}</span>
+      </h3>
       {children}
       {!cards && <span className="demo-drop">Drop card here</span>}
     </div>
